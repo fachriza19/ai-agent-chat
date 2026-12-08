@@ -1,0 +1,89 @@
+/** Contract between the browser and this app's API routes. Safe to import from both. */
+
+export const MAX_MESSAGES = 50
+export const MAX_MESSAGE_CHARS = 20_000
+/** Reasoning that is sent back with an assistant message. */
+export const MAX_REASONING_CHARS = 60_000
+export const MAX_IMAGES_PER_MESSAGE = 4
+/** In one request, so including earlier messages. */
+export const MAX_IMAGES = 10
+/** Length of all images in one request together, as data URLs. */
+export const MAX_IMAGES_CHARS = 10 * 1024 * 1024
+
+/** DeepSeek's effort levels. It also accepts `medium`, but treats it as `high`. */
+export const THINKING_LEVELS = ["off", "low", "high", "max"] as const
+/** What DeepSeek itself uses when nothing is set. */
+export const DEFAULT_THINKING: ThinkingLevel = "high"
+export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+
+export type ModelOption = {
+  id: string
+  name: string
+  provider: string
+  supportsThinking: boolean
+  supportsVision: boolean
+  /** USD per one million tokens. */
+  pricePerMillion?: { prompt: number; completion: number }
+}
+
+/** Body of `GET /api/models`. */
+export type ModelsResponse = { models: ModelOption[]; defaultModel: string | null }
+
+/**
+ * Images are base64 data URLs. Content may be empty when there are images.
+ * DeepSeek wants its reasoning back when tools are used while thinking.
+ */
+export type ChatRequestMessage =
+  | { role: "user"; content: string; images?: string[] }
+  | { role: "assistant"; content: string; reasoning?: string }
+
+export type ChatErrorCode =
+  | "bad_request"
+  | "config"
+  | "unauthorized"
+  | "model_unavailable"
+  | "quota"
+  | "rate_limit"
+  | "too_large"
+  | "unreadable"
+  | "provider_down"
+  | "network"
+  | "unknown"
+
+export type ChatError = { code: ChatErrorCode; message: string }
+
+export type TokenUsage = {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  /** USD, when the gateway reports it. */
+  cost?: number
+}
+
+/** `length`: hit max_tokens. `max_steps`: hit the tool-loop limit. */
+export type FinishReason = "stop" | "length" | "max_steps"
+
+/** The response body is newline-delimited JSON, one event per line. */
+export type ChatEvent =
+  | { type: "start"; model: string }
+  | { type: "reasoning"; delta: string }
+  | { type: "text"; delta: string }
+  | { type: "tool_call"; id: string; name: string; arguments: string }
+  | { type: "tool_result"; id: string; ok: boolean; summary: string }
+  /** Running total for the whole turn; replaces any earlier usage event. */
+  | { type: "usage"; usage: TokenUsage }
+  | { type: "done"; reason: FinishReason }
+  | { type: "error"; error: ChatError }
+
+/** Prices are per unit. The date is YYYY-MM-DD, or null when it is not on the receipt. */
+export type Receipt = {
+  merchant: string
+  date: string | null
+  total: number
+  currency: string
+  items: { name: string; qty: number; price: number }[]
+  category: string
+}
+
+/** Body of `POST /api/receipt`. Errors are `{ error: ChatError }`. */
+export type ReceiptResponse = { receipt: Receipt; model: string; usage?: TokenUsage }

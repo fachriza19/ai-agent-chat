@@ -1,0 +1,186 @@
+"use client"
+
+import { RotateCcwIcon } from "lucide-react"
+import { memo, useEffect, useLayoutEffect, useRef } from "react"
+
+import { Button } from "@/components/ui/button"
+import { StreamingResponse } from "@/components/ui/streaming-response"
+import type { ChatErrorCode } from "@/lib/chat-protocol"
+import type { AgentPhase, AssistantMessage, AssistantPart, Message, ToolPart } from "@/lib/chat-store"
+import { formatUsage } from "@/lib/usage"
+
+import { AgentOrb } from "./agent-orb"
+import { MessageImages } from "./message-images"
+import { isPageRead, PageReads } from "./page-reads"
+import { ReasoningBlock } from "./reasoning-block"
+import { ToolActivity } from "./tool-activity"
+import { WorkingStatus } from "./working-status"
+
+// The same request would fail again. After a quota or model error, another model may work.
+const PERMANENT_ERRORS: ChatErrorCode[] = ["bad_request", "config", "too_large", "unauthorized"]
+
+function noteFor(message: AssistantMessage): string | null {
+  switch (message.finish) {
+    case "stop":
+      return message.parts.some((part) => part.type !== "reasoning") ? null : "Model tidak memberikan jawaban."
+    case "length":
+      return "Jawaban terpotong karena mencapai batas panjang."
+    case "max_steps":
+      return "Agent berhenti karena mencapai batas 5 langkah."
+    default:
+      return "Jawaban dihentikan."
+  }
+}
+
+/** Pages read one after another share a single list of sources. */
+function groupPageReads(parts: AssistantPart[], active: boolean): (AssistantPart | ToolPart[])[] {
+  const groups: (AssistantPart | ToolPart[])[] = []
+  for (const part of parts) {
+    const last = groups.at(-1)
+    if (!isPageRead(part, active)) groups.push(part)
+    else if (Array.isArray(last)) last.push(part)
+    else groups.push([part])
+  }
+  return groups
+}
+
+type AssistantRowProps = {
+  message: AssistantMessage
+  isLast: boolean
+  phase?: AgentPhase
+  onRetry: () => void
+}
+
+function AssistantRow({ message, isLast, phase, onRetry }: AssistantRowProps) {
+  const active = phase !== undefined
+  const groups = groupPageReads(message.parts, active)
+  const note = active || message.error ? null : noteFor(message)
+  const canRetry =
+    isLast && !active && (message.error ? !PERMANENT_ERRORS.includes(message.error.code) : message.finish !== "stop" || note)
+
+  return (
+    <div className="flex gap-3">
+      <AgentOrb size={28} live={isLast} phase={phase} />
+      <div className="min-w-0 flex-1 pt-0.5">
+        {groups.map((part, index) => {
+          if (Array.isArray(part)) return <PageReads key={index} parts={part} />
+          if (part.type === "tool") return <ToolActivity key={index} part={part} active={active} />
+          const isLastPart = index === groups.length - 1
+          if (part.type === "reasoning") {
+            return <ReasoningBlock key={index} text={part.text} active={active && isLastPart} />
+          }
+          return (
+            <StreamingResponse
+              key={index}
+              text={part.text}
+              status={active && isLastPart ? "streaming" : message.finish === "stopped" ? "stopped" : "done"}
+              // Words per second. The default of 8 falls behind a real model.
+              speed={30}
+              ink="var(--signal)"
+              actions={!active && isLastPart}
+              onRetry={isLast && !canRetry && !message.error ? onRetry : undefined}
+              className="my-3 text-base/7 first:mt-0 last:mb-0"
+            />
+          )
+        })}
+        {phase && <WorkingStatus phase={phase} lastPart={message.parts.at(-1)} />}
+        {message.error && (
+          <p role="alert" className="mt-2 text-destructive first:mt-0">
+            {message.error.message}
+          </p>
+        )}
+        {note && <p className="mt-2 text-sm text-muted-foreground first:mt-0">{note}</p>}
+        {canRetry && (
+          <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
+            <RotateCcwIcon />
+            Coba lagi
+          </Button>
+        )}
+        {message.usage && !active && (
+          <p className="mt-3 text-xs text-muted-foreground tabular-nums">
+            {message.model && `${message.model}: `}
+            {formatUsage(message.usage)}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+const MessageRow = memo(function MessageRow({
+  message,
+  ...props
+}: Omit<AssistantRowProps, "message"> & { message: Message }) {
+  if (message.role === "assistant") return <AssistantRow message={message} {...props} />
+  return (
+    <div className="ml-auto flex max-w-[85%] flex-col items-end gap-2">
+      {message.images && <MessageImages images={message.images} />}
+      {message.content && (
+        <div className="max-w-full rounded-2xl rounded-br-sm bg-secondary px-4 py-2.5 leading-7 wrap-anywhere whitespace-pre-wrap">
+          {message.content}
+        </div>
+      )}
+    </div>
+  )
+})
+
+type MessageListProps = {
+  messages: Message[]
+  phase?: AgentPhase
+  onRetry: () => void
+}
+
+export function MessageList({ messages, phase, onRetry }: MessageListProps) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  // Follow new text until the reader scrolls up, and again once they return to the end.
+  const following = useRef(true)
+  const lastTop = useRef(0)
+
+  const lastUserId = messages.findLast((message) => message.role === "user")?.id
+  useLayoutEffect(() => {
+    following.current = true
+  }, [lastUserId])
+
+  // StreamingResponse reveals text at its own pace, so follow the height, not the data.
+  useEffect(() => {
+    const element = scroller.current
+    if (!element || !content.current) return
+    const observer = new ResizeObserver(() => {
+      if (following.current) element.scrollTop = element.scrollHeight
+    })
+    observer.observe(content.current)
+    // It shrinks when the message box grows.
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  function handleScroll() {
+    const element = scroller.current
+    if (!element) return
+    const atEnd = element.scrollHeight - element.scrollTop - element.clientHeight < 48
+    // Being away from the end is not enough: the text may have grown since the last scroll.
+    if (atEnd) following.current = true
+    else if (element.scrollTop < lastTop.current) following.current = false
+    lastTop.current = element.scrollTop
+  }
+
+  return (
+    <div ref={scroller} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]">
+      <div ref={content} className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-8">
+        {messages.map((message, index) => {
+          const isLast = index === messages.length - 1
+          return (
+            <MessageRow
+              key={message.id}
+              message={message}
+              isLast={isLast}
+              phase={isLast ? phase : undefined}
+              onRetry={onRetry}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
+}

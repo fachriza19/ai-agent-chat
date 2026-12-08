@@ -1,36 +1,132 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Asisten AI
 
-## Getting Started
+Aplikasi web untuk mengobrol dengan AI dalam bahasa Indonesia. Selain menjawab pertanyaan, asisten ini bisa memanggil alat untuk membaca halaman web, berhitung, dan mengecek waktu. Modelnya diakses lewat Aria Router, gateway yang kompatibel dengan API OpenAI.
 
-First, run the development server:
+Yang bisa dilakukan:
+
+- Memilih model dan tingkat berpikirnya (Off, Low, High, Max), lalu melihat proses berpikirnya.
+- Bertanya tentang gambar, sampai 4 gambar per pesan.
+- Memindai foto struk menjadi data yang bisa diedit.
+- Menyalin draf email, caption, atau prompt dari kartu "Siap disalin".
+- Melihat jumlah token dan biaya tiap jawaban serta total percakapan.
+
+Aplikasi ini tidak memakai akun atau database. Riwayat percakapan disimpan di browser, sedangkan pesan dan gambar dikirim ke Aria Router lewat server aplikasi untuk dijawab.
+
+Dibangun dengan Next.js (App Router), React, Tailwind CSS, shadcn/ui, Rare UI, dan SDK `openai`.
+
+## Menjalankan
+
+Butuh Node.js 22.18 atau lebih baru dan pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local   # lalu isi nilainya
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka [http://localhost:4700](http://localhost:4700). Port ini diatur di skrip `dev` dan `start` di `package.json`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Isi `.env.local`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variabel | Nilai |
+| --- | --- |
+| `ARIA_ROUTER_API_KEY` | API key gateway |
+| `ARIA_ROUTER_BASE_URL` | `https://router.ariaseta.com/v1` |
+| `AI_MODEL` | Model bawaan, misalnya `deepseek-flash` |
+| `ALLOWED_MODELS` | Model yang boleh dipilih, dipisahkan koma. Isi hanya dengan model yang tercakup paket Anda, karena model lain memotong saldo akun. Kosong berarti semua model chat di router |
 
-## Learn More
+Semuanya hanya dibaca di server. Jangan beri awalan `NEXT_PUBLIC_`, dan jalankan ulang server setelah mengubahnya.
 
-To learn more about Next.js, take a look at the following resources:
+## Perintah
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Perintah | Fungsi |
+| --- | --- |
+| `pnpm dev` | Server pengembangan di port 4700 |
+| `pnpm build` lalu `pnpm start` | Build dan server produksi di port 4700 |
+| `pnpm lint` | ESLint (`next build` tidak menjalankannya) |
+| `pnpm typecheck` | Pemeriksaan tipe |
+| `pnpm test` | Tes alat, validasi permintaan, parameter dan error router, struk, daftar model, usage, Markdown, dan rate limit dengan test runner bawaan Node.js |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Cara kerja
 
-## Deploy on Vercel
+1. Browser mengirim `{ messages, thinking, model }` ke `POST /api/chat`. Browser tidak pernah memanggil LLM langsung.
+2. `src/lib/server/agent.ts` memanggil model, menjalankan alat yang diminta, mengirim hasilnya kembali, dan mengulang sampai ada jawaban (maksimal 5 langkah).
+3. `src/lib/server/router.ts` adalah satu-satunya modul yang menghubungi Aria Router: client, parameter permintaan, dan pesan error.
+4. Respons dialirkan sebagai JSON per baris. Jenis event-nya ada di `src/lib/chat-protocol.ts`.
+5. `src/lib/chat-store.ts` menyimpan percakapan di memori dan `localStorage`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Model.** `GET /api/models` mengambil daftar dari router dan menyimpannya di memori selama 10 menit. Yang ditawarkan hanya model chat yang juga ada di `ALLOWED_MODELS`, dengan badge Vision dan Thinking dari data router. `/api/chat` dan `/api/receipt` menolak model lain. Jika daftar router tidak bisa dimuat, model di `ALLOWED_MODELS` tetap bisa dipakai, tetapi tanpa gambar dan tanpa pilihan berpikir.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+**Tingkat berpikir.** Off, Low, High, atau Max, dikirim sebagai `reasoning_effort` `none`, `low`, `high`, atau `max`. Pilihannya diingat per model di `localStorage`, dan model yang belum pernah diatur memakai High, sama seperti bawaan DeepSeek. Proses berpikir tampil di blok "Proses berpikir", disimpan bersama jawabannya, dan dikirim kembali sebagai `reasoning_content` pada giliran berikutnya. Lihat [hasil uji `thinking`](#hasil-uji-thinking).
+
+**Usage.** Token dan biaya tampil di bawah tiap jawaban, dijumlahkan dari semua langkah alat. Total percakapan ada di footer dan ikut menghitung jawaban yang dibuat ulang.
+
+**Gambar.** Tambahkan lewat tombol gambar atau tempel (Ctrl/Cmd+V) di kotak pesan, maksimal 4 per pesan. Browser mengecilkan gambar ke sisi terpanjang 1600 piksel, menyimpannya sebagai JPEG tanpa metadata, lalu mengirimnya sebagai data URL `image_url`. Gambar disimpan di IndexedDB browser. Tombolnya mati untuk model tanpa vision, misalnya `deepseek-v4.1-flash:night`.
+
+**Scan struk.** Tombol struk mengirim satu foto ke `POST /api/receipt` dan menampilkan hasilnya di kartu yang bisa diedit. Hasil itu tidak disimpan. Permintaannya memakai `json_schema`, beralih ke `json_object` jika router membalas 400, dan hasilnya divalidasi dengan zod.
+
+**Teks siap salin.** System prompt meminta model menaruh teks yang akan dipakai di tempat lain, misalnya draf email, caption, atau prompt, di blok kode berbahasa `salin`. UI menampilkannya sebagai kartu "Siap disalin" dengan tombol Salin. Model yang menentukan kapan blok itu dipakai, jadi sesekali bisa meleset. Tombol salin di bawah jawaban tetap menyalin seluruh jawaban.
+
+**Tema.** Terang, gelap, atau otomatis mengikuti OS. Pilihan tema dan model disimpan di `localStorage`. Warnanya ada di `src/app/globals.css`.
+
+Alat ada di `src/lib/server/tools`. Untuk menambah alat, tambahkan satu `defineTool` di `index.ts`.
+
+| Alat | Fungsi |
+| --- | --- |
+| `get_current_time` | Waktu saat ini, bawaan `Asia/Jakarta` |
+| `calculate` | Ekspresi matematika lewat parser sendiri, tanpa `eval` |
+| `fetch_url` | Judul dan sekitar 8.000 karakter pertama dari halaman publik |
+
+## Batasan
+
+- Maksimal 50 pesan per permintaan dan 20.000 karakter per pesan. Pada percakapan yang lebih panjang, hanya 50 pesan terakhir yang dikirim ke model.
+- Satu permintaan membawa maksimal 10 gambar terbaru dari percakapan dengan total 10 MB. Gambar lama dilepas lebih dulu. Hosting dengan batas ukuran body yang lebih kecil akan menolaknya.
+- Usage datang di akhir stream, jadi langkah yang dihentikan dengan tombol Stop tidak ikut terhitung.
+- Scan struk dibatasi 1.024 token keluaran. Struk tiruan berisi 25 barang memakai sekitar 525 token, jadi struk yang jauh lebih panjang perlu difoto per bagian.
+- Hanya gambar yang didukung, bukan video, audio, atau PDF. GIF dikirim sebagai gambar diam.
+- Hasil alat tidak ikut dikirim pada giliran berikutnya, hanya teks jawaban dan proses berpikirnya.
+- Rate limit 20 permintaan per menit per IP, gabungan chat dan scan struk, disimpan di memori satu proses. Jika aplikasi dibuka ke internet, letakkan di belakang proxy yang mengisi `X-Forwarded-For`, karena tanpa proxy header itu bisa dipalsukan.
+- `fetch_url` menolak alamat lokal dan internal, termasuk lewat DNS dan redirect. Halaman yang isinya baru muncul setelah JavaScript berjalan bisa terbaca kosong.
+
+## Hasil uji `thinking`
+
+Diuji langsung ke router pada 8 Desember 2026:
+
+| Permintaan | `deepseek-flash`, `deepseek-v4.1-flash-1017` | `deepseek-v4.1-flash:fast`, `deepseek-v4.1-flash:night` |
+| --- | --- | --- |
+| Tanpa parameter | Berpikir | Tidak berpikir |
+| `thinking: { type: "disabled" }` | **Tetap berpikir** | Tidak berpikir |
+| `thinking: { type: "enabled" }` saja | Berpikir | **Tidak berpikir** |
+| `reasoning_effort: "none"` | Tidak berpikir | Tidak berpikir |
+| `reasoning_effort: "low"`, `"high"`, `"max"` | Berpikir | Berpikir |
+
+- Router tidak meneruskan `thinking`, jadi aplikasi hanya memakai `reasoning_effort` dan selalu mengirimnya. Dengan begitu semua model berperilaku sama.
+- `none`, `low`, `high`, dan `max` adalah [nilai resmi DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion). Dokumentasi router hanya menyebut `low`, `medium`, dan `high`. `medium` tidak ditawarkan karena DeepSeek memperlakukannya sama dengan `high`.
+- Thinking High dengan pemanggilan alat lalu pertanyaan lanjutan tidak menghasilkan 400. Saat diuji, router juga menerima riwayat tanpa `reasoning_content`.
+- `usage.cost` bernilai 0 pada respons tanpa streaming. Karena itu scan struk juga memakai streaming di server.
+
+## Komponen Rare UI
+
+Rare UI bukan paket npm. Kode komponennya disalin ke `src/components/ui` lewat registry `@rare-ui` di `components.json`:
+
+```bash
+pnpm dlx shadcn@latest add @rare-ui/<nama>
+```
+
+| Komponen | Dipakai untuk |
+| --- | --- |
+| `fluid-orb` | Orb agent |
+| `ai-status` | Teks status selama jawaban berjalan |
+| `prompt-box` | Kotak pesan |
+| `model-picker` | Pilihan model dan tingkat berpikir |
+| `streaming-response` | Teks jawaban, tombol salin dan buat ulang |
+| `web-search` | Daftar halaman yang dibaca `fetch_url` (bukan mesin pencari) |
+| `code-block` | Blok kode dan teks siap salin dalam jawaban |
+| `delete-button` | Hapus percakapan |
+| `theme-selector` | Pilihan tema |
+
+Sebagian file sudah diubah (label Indonesia, warna tema, dan dukungan tabel di `streaming-response`), seperti tercatat di awal tiap file. Memasang ulang komponen akan menimpa perubahan itu.
+
+## Lisensi pihak ketiga
+
+Komponen di atas dibuat oleh [Rare UI](https://rareui.com), Copyright (c) 2026 Swami Malode, berlisensi MIT + Commons Clause + Attribution ([teks lengkap](LICENSES/rare-ui.txt)). Kredit "Orb by Rare UI" di footer dan notice di awal tiap file komponen wajib dipertahankan.

@@ -1,0 +1,58 @@
+.ai-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-thinking-spinner {
+  position: relative;
+  flex-shrink: 0;
+  width: var(--ai-size);
+  height: var(--ai-size);
+  animation: ai-rotate 2.4s linear infinite;
+}
+
+.ai-thinking-petal {
+  position: absolute;
+  /* 50% minus half the width, so the petals share the spinner's centre and do not wobble. */
+  left: 38%;
+  top: 0;
+  width: 24%;
+  height: 38%;
+  border-radius: 999px;
+  background: var(--ai-color);
+  transform-origin: 50% calc(var(--ai-size) * 0.5);
+  animation: ai-pulse 0.96s ease-in-out infinite;
+}
+
+.ai-thinking-label {
+  font-size: 14px;
+  color: #d97aa9;
+  font-weight: 500;
+}
+
+@keyframes ai-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ai-pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+    scale: 0.8;
+  }
+
+  50% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-thinking-spinner,
+  .ai-thinking-petal {
+    animation: none;
+  }
+}

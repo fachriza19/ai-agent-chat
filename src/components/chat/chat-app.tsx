@@ -1,0 +1,179 @@
+"use client"
+
+import { MenuIcon, PlusIcon } from "lucide-react"
+import { useCallback, useRef, useState } from "react"
+
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { conversationUsage, deleteConversation, retryReply, sendMessage, stopReply, useChatStore } from "@/lib/chat-store"
+import type { PreparedImage } from "@/lib/image"
+import { useModels } from "@/lib/models"
+import { useSystemThemeSync } from "@/lib/theme"
+import { useThinking } from "@/lib/thinking"
+import { formatUsage } from "@/lib/usage"
+
+import { AgentOrb } from "./agent-orb"
+import { Composer } from "./composer"
+import { ConversationList } from "./conversation-list"
+import { MessageList } from "./message-list"
+import { ReceiptCard } from "./receipt-card"
+import { ThemePicker } from "./theme-picker"
+import { useReceiptScan } from "./use-receipt-scan"
+
+const SUGGESTIONS = [
+  "Jam berapa sekarang di Jakarta?",
+  "Ringkas halaman https://nextjs.org",
+  "Hitung PPN 11% dari Rp1.250.000",
+]
+
+function EmptyState({ onSend }: { onSend: (content: string) => void }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-8">
+      <div className="m-auto flex flex-col items-center text-center">
+        <AgentOrb live size={184} />
+        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+          Ada yang bisa dibantu?
+        </h1>
+        <p className="mt-2 max-w-sm text-pretty text-muted-foreground">
+          Saya bisa melihat gambar, membaca halaman web, berhitung, dan mengecek waktu.
+        </p>
+        <div className="mt-6 flex max-w-xl flex-wrap justify-center gap-2">
+          {SUGGESTIONS.map((suggestion) => (
+            <Button
+              key={suggestion}
+              variant="outline"
+              className="h-auto min-h-9 bg-card px-3.5 py-2 whitespace-normal"
+              onClick={() => onSend(suggestion)}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function ChatApp() {
+  const { conversations, phases, saveFailed } = useChatStore()
+  const { models, selected: model, select: selectModel } = useModels()
+  useSystemThemeSync()
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [thinking, setThinking] = useThinking(model?.id)
+  const receipt = useReceiptScan()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+
+  // Undefined for a new chat, and when the open conversation was deleted in another tab.
+  const conversation = conversations.find((item) => item.id === activeId)
+  const phase = conversation && phases[conversation.id]
+  const usage = conversation && conversationUsage(conversation)
+
+  // Until the models have loaded, the server decides and reports what is not possible.
+  const vision = model?.supportsVision ?? true
+  const send = (content: string, images: PreparedImage[] = []) =>
+    setActiveId(sendMessage(activeId, content, images, { thinking, model: model?.id, vision }))
+  const retry = useCallback(() => {
+    if (activeId) retryReply(activeId, { thinking, model: model?.id, vision })
+  }, [activeId, thinking, model?.id, vision])
+
+  function startNewChat() {
+    setActiveId(null)
+    setSheetOpen(false)
+    inputRef.current?.focus()
+  }
+
+  const sidebar = (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <ConversationList
+          conversations={conversations}
+          activeId={activeId}
+          saveFailed={saveFailed}
+          onSelect={(id) => {
+            setActiveId(id)
+            setSheetOpen(false)
+          }}
+          onDelete={deleteConversation}
+        />
+      </div>
+      <ThemePicker />
+    </>
+  )
+
+  return (
+    <div className="flex h-dvh overflow-hidden">
+      <aside aria-label="Percakapan" className="hidden w-72 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+        <div className="p-4">
+          <Button size="lg" variant="outline" className="w-full bg-card" onClick={startNewChat}>
+            <PlusIcon />
+            Obrolan baru
+          </Button>
+        </div>
+        {sidebar}
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between gap-2 border-b px-2 py-2 md:hidden">
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon-lg" aria-label="Buka daftar percakapan">
+                <MenuIcon />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="gap-0 bg-sidebar">
+              <SheetHeader>
+                <SheetTitle>Percakapan</SheetTitle>
+                <SheetDescription className="sr-only">Pilih atau hapus percakapan yang tersimpan</SheetDescription>
+              </SheetHeader>
+              {sidebar}
+            </SheetContent>
+          </Sheet>
+          <p className="min-w-0 truncate text-sm font-medium">{conversation?.title ?? "Asisten AI"}</p>
+          <Button variant="ghost" size="icon-lg" aria-label="Obrolan baru" onClick={startNewChat}>
+            <PlusIcon />
+          </Button>
+        </header>
+
+        <main className="flex min-h-0 flex-1 flex-col">
+          {conversation ? (
+            <MessageList key={conversation.id} messages={conversation.messages} phase={phase} onRetry={retry} />
+          ) : (
+            <EmptyState onSend={send} />
+          )}
+          <div className="mx-auto w-full max-w-2xl px-4">
+            {receipt.scan && (
+              <ReceiptCard scan={receipt.scan} onRetry={() => receipt.retry(model?.id)} onClose={receipt.close} />
+            )}
+            <Composer
+              inputRef={inputRef}
+              busy={phase !== undefined}
+              models={models}
+              model={model}
+              onModelChange={selectModel}
+              thinking={thinking}
+              onThinkingChange={setThinking}
+              onSend={send}
+              onStop={() => conversation && stopReply(conversation.id)}
+              onScanReceipt={(file) => void receipt.start(file, model?.id)}
+            />
+          </div>
+        </main>
+
+        {/* The Rare UI licence requires this credit to stay visible. */}
+        <footer className="flex flex-wrap justify-center gap-x-4 px-4 pt-2 pb-3 text-xs text-muted-foreground">
+          {usage && <span className="tabular-nums">Total percakapan: {formatUsage(usage)}</span>}
+          <span>AI bisa keliru. Periksa info penting.</span>
+          <a
+            href="https://rareui.com"
+            target="_blank"
+            rel="noopener"
+            className="underline underline-offset-3 hover:text-foreground"
+          >
+            Orb by Rare UI
+          </a>
+        </footer>
+      </div>
+    </div>
+  )
+}
