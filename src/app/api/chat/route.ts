@@ -16,16 +16,19 @@ export async function POST(request: Request) {
   )
   if (body instanceof Response) return body
 
+  // A provider that the user added has no list here: its model is whatever the user typed.
+  const { provider } = body
   // Without any model, runAgent reports which settings are missing.
-  const model = await findModel(body.model)
-  if (!model && body.model) {
+  const model = provider ? undefined : await findModel(body.model)
+  if (!provider && !model && body.model) {
     return errorResponse(400, {
       code: "model_unavailable",
       message: "Model yang dipilih tidak tersedia lagi. Pilih model lain.",
     })
   }
 
-  if (model && !model.supportsVision && imagesIn(body.messages).length > 0) {
+  const canSee = provider ? provider.vision : (model?.supportsVision ?? true)
+  if (!canSee && imagesIn(body.messages).length > 0) {
     return errorResponse(400, {
       code: "model_unavailable",
       message: "Model ini tidak bisa melihat gambar. Pilih model lain, lalu coba lagi.",
@@ -36,10 +39,12 @@ export async function POST(request: Request) {
   const signal = AbortSignal.any([request.signal, cancelled.signal])
   const events = runAgent({
     messages: body.messages,
-    model: model?.id ?? "",
-    thinking: resolveThinking(model, body.thinking),
+    model: provider ? body.model! : (model?.id ?? ""),
+    thinking: provider ? (provider.thinking ? body.thinking : undefined) : resolveThinking(model, body.thinking),
+    provider,
     signal,
   })
+  const custom = Boolean(provider)
 
   // Wait for the provider to accept the request, so that its errors keep their HTTP status.
   let first: IteratorResult<ChatEvent, void>
@@ -47,8 +52,8 @@ export async function POST(request: Request) {
     first = await events.next()
   } catch (cause) {
     if (signal.aborted) return new Response(null, { status: 499 })
-    logError("chat", cause)
-    const { status, error } = mapError(cause)
+    logError("chat", cause, provider?.apiKey)
+    const { status, error } = mapError(cause, custom)
     return errorResponse(status, error)
   }
 
@@ -67,8 +72,8 @@ export async function POST(request: Request) {
         else controller.enqueue(encode(next.value))
       } catch (cause) {
         if (signal.aborted) return
-        logError("chat", cause)
-        controller.enqueue(encode({ type: "error", error: mapError(cause).error }))
+        logError("chat", cause, provider?.apiKey)
+        controller.enqueue(encode({ type: "error", error: mapError(cause, custom).error }))
         controller.close()
       }
     },

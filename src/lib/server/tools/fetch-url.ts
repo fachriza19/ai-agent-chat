@@ -49,7 +49,7 @@ export function isPublicAddress(address: string): boolean {
  * Validates addresses at connect time. The socket uses exactly the addresses checked
  * here, so a hostname cannot pass the check and then re-resolve to an internal IP.
  */
-const publicLookup: LookupFunction = (hostname, options, callback) => {
+export const publicLookup: LookupFunction = (hostname, options, callback) => {
   dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
     if (error) return callback(error, "", 0)
     if (!addresses.length || !addresses.every((a) => isPublicAddress(a.address))) {

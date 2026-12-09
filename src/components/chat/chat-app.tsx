@@ -1,6 +1,7 @@
 "use client"
 
-import { MenuIcon, PlusIcon } from "lucide-react"
+import { MenuIcon, PlusIcon, ServerCogIcon } from "lucide-react"
+import Link from "next/link"
 import { useCallback, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -56,7 +57,7 @@ function EmptyState({ onSend }: { onSend: (content: string) => void }) {
 
 export function ChatApp() {
   const { conversations, phases, saveFailed } = useChatStore()
-  const { models, selected: model, select: selectModel } = useModels()
+  const { models, selected: model, target, select: selectModel } = useModels()
   useSystemThemeSync()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [thinking, setThinking] = useThinking(model?.id)
@@ -72,10 +73,12 @@ export function ChatApp() {
   // Until the models have loaded, the server decides and reports what is not possible.
   const vision = model?.supportsVision ?? true
   const send = (content: string, images: PreparedImage[] = []) =>
-    setActiveId(sendMessage(activeId, content, images, { thinking, model: model?.id, vision }))
+    setActiveId(sendMessage(activeId, content, images, { thinking, ...target, vision }))
   const retry = useCallback(() => {
-    if (activeId) retryReply(activeId, { thinking, model: model?.id, vision })
-  }, [activeId, thinking, model?.id, vision])
+    if (activeId) retryReply(activeId, { thinking, ...target, vision })
+  }, [activeId, thinking, target, vision])
+  // Receipts are read by Aria Router only. With a model of the user's own, its default does it.
+  const receiptModel = target.provider ? undefined : model?.id
 
   function startNewChat() {
     setActiveId(null)
@@ -96,6 +99,14 @@ export function ChatApp() {
           }}
           onDelete={deleteConversation}
         />
+      </div>
+      <div className="border-t border-sidebar-border px-4 pt-3">
+        <Button asChild variant="ghost" className="w-full justify-start text-muted-foreground hover:text-foreground">
+          <Link href="/providers">
+            <ServerCogIcon />
+            Penyedia AI
+          </Link>
+        </Button>
       </div>
       <ThemePicker />
     </>
@@ -143,7 +154,7 @@ export function ChatApp() {
           )}
           <div className="mx-auto w-full max-w-2xl px-4">
             {receipt.scan && (
-              <ReceiptCard scan={receipt.scan} onRetry={() => receipt.retry(model?.id)} onClose={receipt.close} />
+              <ReceiptCard scan={receipt.scan} onRetry={() => receipt.retry(receiptModel)} onClose={receipt.close} />
             )}
             <Composer
               inputRef={inputRef}
@@ -155,7 +166,7 @@ export function ChatApp() {
               onThinkingChange={setThinking}
               onSend={send}
               onStop={() => conversation && stopReply(conversation.id)}
-              onScanReceipt={(file) => void receipt.start(file, model?.id)}
+              onScanReceipt={(file) => void receipt.start(file, receiptModel)}
             />
           </div>
         </main>

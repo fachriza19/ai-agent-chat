@@ -91,3 +91,12 @@ export type Receipt = {
 
 /** Body of `POST /api/receipt`. Errors are `{ error: ChatError }`. */
 export type ReceiptResponse = { receipt: Receipt; model: string; usage?: TokenUsage }
+
+/**
+ * An OpenAI-compatible provider that the user added. The browser keeps it and sends it with
+ * each chat request; the server never stores it. The flags are what the user says the model can do.
+ */
+export type ProviderTarget = { baseURL: string; apiKey: string; vision: boolean; thinking: boolean; tools: boolean }
+
+/** Body of `POST /api/providers/models`, which takes `{ baseURL, apiKey }`. */
+export type ProviderModelsResponse = { models: string[] }

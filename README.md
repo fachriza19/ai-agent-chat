@@ -34,6 +34,7 @@ Isi `.env.local`:
 | `ARIA_ROUTER_BASE_URL` | `https://router.ariaseta.com/v1` |
 | `AI_MODEL` | Model bawaan, misalnya `deepseek-flash` |
 | `ALLOWED_MODELS` | Model yang boleh dipilih, dipisahkan koma. Isi hanya dengan model yang tercakup paket Anda, karena model lain memotong saldo akun. Kosong berarti semua model chat di router |
+| `ALLOW_PRIVATE_PROVIDERS` | Opsional. `true` mengizinkan penyedia di alamat lokal, misalnya Ollama di `http://localhost:11434/v1`. Hanya untuk pengembangan, jangan diisi di deployment publik |
 
 Semuanya hanya dibaca di server. Jangan beri awalan `NEXT_PUBLIC_`, dan jalankan ulang server setelah mengubahnya.
 
@@ -56,6 +57,8 @@ Semuanya hanya dibaca di server. Jangan beri awalan `NEXT_PUBLIC_`, dan jalankan
 5. `src/lib/chat-store.ts` menyimpan percakapan di memori dan `localStorage`.
 
 **Model.** `GET /api/models` mengambil daftar dari router dan menyimpannya di memori selama 10 menit. Yang ditawarkan hanya model chat yang juga ada di `ALLOWED_MODELS`, dengan badge Vision dan Thinking dari data router. `/api/chat` dan `/api/receipt` menolak model lain. Jika daftar router tidak bisa dimuat, model di `ALLOWED_MODELS` tetap bisa dipakai, tetapi tanpa gambar dan tanpa pilihan berpikir.
+
+**Penyedia AI tambahan.** Halaman `/providers` (tautan "Penyedia AI" di sidebar) menambah API yang kompatibel dengan OpenAI di samping Aria Router: nama, base URL, API key, dan model. Daftar model bisa diambil lewat `POST /api/providers/models` atau ditulis manual, dan tiap model punya sakelar Gambar, Thinking, dan Alat. Semuanya disimpan di `localStorage` browser (`ai-agent-chat:providers:v1`), bukan di server. Saat model itu dipakai, browser mengirim base URL dan key bersama permintaan chat, lalu server meneruskannya tanpa menyimpan atau mencatat key. Base URL wajib `https` dan alamat publik: alamat lokal, internal, dan nama domain yang mengarah ke sana ditolak saat koneksi dibuat, termasuk setelah redirect (`src/lib/server/provider.ts`). Untuk penyedia ini `max_tokens` tidak dikirim, karena model reasoning OpenAI menolaknya, dan Max dikirim sebagai `reasoning_effort` `high`. Scan struk tetap memakai Aria Router.
 
 **Tingkat berpikir.** Default, Off, Low, High, atau Max. Default memakai bawaan model itu sendiri, yaitu High untuk kelima model DeepSeek Flash di `DEFAULT_LEVELS` (`src/lib/server/models.ts`). Untuk model lain, Default tidak mengirim `reasoning_effort`, jadi router yang menentukan. Pilihan selain Default dikirim sebagai `reasoning_effort` `none`, `low`, `high`, atau `max`. Pilihannya diingat per model di `localStorage`, dan model yang belum pernah diatur memakai Default. Proses berpikir tampil di blok "Proses berpikir", disimpan bersama jawabannya, dan dikirim kembali sebagai `reasoning_content` pada giliran berikutnya. Lihat [hasil uji `thinking`](#hasil-uji-thinking).
 
@@ -86,6 +89,8 @@ Alat ada di `src/lib/server/tools`. Untuk menambah alat, tambahkan satu `defineT
 - Hanya gambar yang didukung, bukan video, audio, atau PDF. GIF dikirim sebagai gambar diam.
 - Hasil alat tidak ikut dikirim pada giliran berikutnya, hanya teks jawaban dan proses berpikirnya.
 - Rate limit 20 permintaan per menit per IP, gabungan chat dan scan struk, disimpan di memori satu proses. Jika aplikasi dibuka ke internet, letakkan di belakang proxy yang mengisi `X-Forwarded-For`, karena tanpa proxy header itu bisa dipalsukan.
+- API key penyedia tambahan ada di `localStorage`, jadi bisa dibaca skrip apa pun yang berjalan di origin ini. Jangan menambahkannya di komputer bersama.
+- Server publik dengan penyedia tambahan meneruskan permintaan ke API mana pun yang diisi pengguna. Rate limit di atas tetap berlaku, tetapi biaya API itu ditanggung pemilik key-nya.
 - `fetch_url` menolak alamat lokal dan internal, termasuk lewat DNS dan redirect. Halaman yang isinya baru muncul setelah JavaScript berjalan bisa terbaca kosong.
 
 ## Hasil uji `thinking`
@@ -124,7 +129,8 @@ pnpm dlx shadcn@latest add @rare-ui/<nama>
 | `streaming-response` | Teks jawaban, tombol salin dan buat ulang |
 | `web-search` | Daftar halaman yang dibaca `fetch_url` (bukan mesin pencari) |
 | `code-block` | Blok kode dan teks siap salin dalam jawaban |
-| `delete-button` | Hapus percakapan |
+| `delete-button` | Hapus percakapan dan penyedia |
+| `password-input` | API key di halaman Penyedia AI |
 | `theme-selector` | Pilihan tema |
 
 Sebagian file sudah diubah (label Indonesia, warna tema, dan dukungan tabel di `streaming-response`), seperti tercatat di awal tiap file. Memasang ulang komponen akan menimpa perubahan itu.

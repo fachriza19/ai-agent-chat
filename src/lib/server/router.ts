@@ -1,10 +1,11 @@
 /**
- * The only module that talks to Aria Router: settings, client, request parameters and
- * error messages. Must not be imported from the browser.
+ * Talks to Aria Router, the default, or to a provider that the user added: settings, client,
+ * request parameters and error messages. Must not be imported from the browser.
  */
 import OpenAI from "openai"
 
 import type { ChatError, ThinkingLevel, TokenUsage } from "../chat-protocol.ts"
+import { createProviderClient, ProviderUrlError, type ProviderConnection } from "./provider.ts"
 
 // --- Settings and client ---------------------------------------------------
 
@@ -32,16 +33,22 @@ export type RouterRequest = Omit<CreateParams, "stream" | "stream_options" | "re
  * `default` sends no effort, so the router decides. That is only for models whose own level is
  * not known, see `resolveThinking`. DeepSeek's `thinking` parameter is not used: the router
  * ignored it when tested. See the README.
+ * Other providers follow OpenAI, which has no `max`, so they get its highest common level.
  */
-export function buildRequest({ thinking, ...params }: RouterRequest): CreateParams {
+export function buildRequest({ thinking, ...params }: RouterRequest, custom = false): CreateParams {
   if (!thinking || thinking === "default") return params
-  return { ...params, reasoning_effort: thinking === "off" ? "none" : thinking }
+  const effort = thinking === "off" ? "none" : custom && thinking === "max" ? "high" : thinking
+  return { ...params, reasoning_effort: effort as CreateParams["reasoning_effort"] }
 }
 
-/** The usage, with its cost, is in the last chunk. */
-export async function streamChat(request: RouterRequest, signal: AbortSignal) {
-  return createClient().chat.completions.create(
-    { ...buildRequest(request), stream: true, stream_options: { include_usage: true } },
+/**
+ * The usage, with its cost, is in the last chunk. Without a provider it goes to Aria Router.
+ * A provider's errors are thrown by the call, so they are mapped like the router's.
+ */
+export async function streamChat(request: RouterRequest, signal: AbortSignal, provider?: ProviderConnection) {
+  const client = provider ? createProviderClient(provider) : createClient()
+  return client.chat.completions.create(
+    { ...buildRequest(request, Boolean(provider)), stream: true, stream_options: { include_usage: true } },
     { signal }
   )
 }
@@ -84,8 +91,22 @@ const MESSAGES: Record<number, ChatError> = {
   429: { code: "rate_limit", message: "Batas permintaan ke penyedia AI tercapai. Tunggu sebentar, lalu coba lagi." },
 }
 
-/** Maps any failure to a message that is safe to show. Provider text is never forwarded. */
-export function mapError(cause: unknown): { status: number; error: ChatError } {
+/** For a provider that the user added: the fix is on the Providers page, not the server. */
+const CUSTOM_MESSAGES: Record<number, ChatError> = {
+  400: { code: "bad_request", message: "Penyedia menolak permintaan ini. Model ini mungkin tidak mendukung alat (tools), gambar, atau thinking. Ubah pengaturannya di halaman Penyedia AI." },
+  401: { code: "unauthorized", message: "API key penyedia ini salah atau sudah dicabut. Periksa di halaman Penyedia AI." },
+  403: { code: "model_unavailable", message: "API key penyedia ini tidak diizinkan memakai model tersebut. Pilih model lain, lalu coba lagi." },
+  404: { code: "model_unavailable", message: "Penyedia tidak mengenal model ini, atau base URL-nya salah. Periksa di halaman Penyedia AI." },
+}
+
+/**
+ * Maps any failure to a message that is safe to show. Provider text is never forwarded.
+ * `custom` is set for a provider that the user added.
+ */
+export function mapError(cause: unknown, custom = false): { status: number; error: ChatError } {
+  if (cause instanceof ProviderUrlError) {
+    return { status: 400, error: { code: "bad_request", message: cause.message } }
+  }
   if (cause instanceof MissingConfigError) {
     return {
       status: 500,
@@ -96,12 +117,18 @@ export function mapError(cause: unknown): { status: number; error: ChatError } {
     }
   }
   const status = statusOf(cause)
-  if (status && MESSAGES[status]) return { status, error: MESSAGES[status] }
+  const known = status && ((custom && CUSTOM_MESSAGES[status]) || MESSAGES[status])
+  if (status && known) return { status, error: known }
   // No status means the connection failed or broke mid-stream.
   if (status === undefined || status >= 500) {
     return {
       status: 502,
-      error: { code: "provider_down", message: "Penyedia AI sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi." },
+      error: {
+        code: "provider_down",
+        message: custom
+          ? "Penyedia AI tidak dapat dihubungi. Periksa base URL-nya, atau coba lagi beberapa saat lagi."
+          : "Penyedia AI sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi.",
+      },
     }
   }
   return { status: 500, error: { code: "unknown", message: "Penyedia AI menolak permintaan ini. Coba lagi atau pilih model lain." } }
@@ -113,14 +140,17 @@ export function describeBadRequest(message: string, apiKey = process.env.ARIA_RO
   return safe.replace(/data:[\w/+.-]+;base64,[A-Za-z0-9+/=]+/g, "[image]").slice(0, 1_000)
 }
 
-/** Only a 400 logs the provider's text. Others, such as 401, can echo parts of the key. */
-export function logError(scope: string, cause: unknown) {
+/**
+ * Only a 400 logs the provider's text. Others, such as 401, can echo parts of the key.
+ * `apiKey` is the key of a provider that the user added, which is removed as well.
+ */
+export function logError(scope: string, cause: unknown, apiKey?: string) {
   if (cause instanceof OpenAI.APIError) {
     const status = statusOf(cause)
     console.error(`[${scope}] router error`, {
       status,
       requestId: cause.requestID,
-      ...(status === 400 && { details: describeBadRequest(cause.message) }),
+      ...(status === 400 && { details: describeBadRequest(cause.message, apiKey ?? process.env.ARIA_ROUTER_API_KEY) }),
     })
   } else if (cause instanceof Error) {
     console.error(`[${scope}] error`, { name: cause.name, code: (cause as NodeJS.ErrnoException).code })

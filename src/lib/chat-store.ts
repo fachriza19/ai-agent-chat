@@ -14,6 +14,7 @@ import {
   type ChatEvent,
   type ChatRequestMessage,
   type FinishReason,
+  type ProviderTarget,
   type ThinkingLevel,
   type TokenUsage,
 } from "@/lib/chat-protocol"
@@ -293,8 +294,11 @@ const NETWORK_ERROR: ChatError = {
   message: "Koneksi ke server terputus. Periksa jaringan, lalu coba lagi.",
 }
 
-/** An absent model means the server's default. `vision` tells whether it can see images. */
-export type ReplyOptions = { thinking: ThinkingLevel; model?: string; vision: boolean }
+/**
+ * An absent model means the server's default. `vision` tells whether it can see images.
+ * `provider` is set for a model of a provider that the user added.
+ */
+export type ReplyOptions = { thinking: ThinkingLevel; model?: string; provider?: ProviderTarget; vision: boolean }
 
 async function requestReply(id: string, { vision, ...options }: ReplyOptions) {
   const conversation = state.conversations.find((item) => item.id === id)

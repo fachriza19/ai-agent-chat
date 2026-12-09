@@ -32,6 +32,19 @@ const message = z.discriminatedUnion("role", [
   }),
 ])
 
+/** A provider that the user added in the browser. Checked again when it is used. */
+export const providerConnectionSchema = z.object({
+  baseURL: z.string().trim().min(1).max(500),
+  apiKey: z.string().trim().min(1).max(1_000),
+})
+
+/** What the user said the model can do. The provider has the last word. */
+const providerTargetSchema = providerConnectionSchema.extend({
+  vision: z.boolean(),
+  thinking: z.boolean(),
+  tools: z.boolean(),
+})
+
 export const chatRequestSchema = z.object({
   messages: z
     .array(message)
@@ -44,7 +57,8 @@ export const chatRequestSchema = z.object({
     }),
   thinking: z.enum(THINKING_LEVELS).default(DEFAULT_THINKING),
   model: z.string().max(200).optional(),
-})
+  provider: providerTargetSchema.optional(),
+}).refine(({ model, provider }) => !provider || Boolean(model))
 
 export function imagesIn(messages: z.output<typeof message>[]): string[] {
   return messages.flatMap((item) => (item.role === "user" ? (item.images ?? []) : []))

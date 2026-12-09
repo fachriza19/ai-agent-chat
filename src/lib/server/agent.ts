@@ -4,6 +4,7 @@ import type OpenAI from "openai"
 
 import type { ChatEvent, ChatRequestMessage, ThinkingLevel, TokenUsage } from "../chat-protocol.ts"
 import { addUsage } from "../usage.ts"
+import type { ProviderConnection } from "./provider.ts"
 import { streamChat, toTokenUsage } from "./router.ts"
 import { runTool, toolDefinitions } from "./tools/index.ts"
 
@@ -59,9 +60,12 @@ export async function* runAgent(options: {
   model: string
   /** Undefined for models that cannot think. */
   thinking?: ThinkingLevel
+  /** A provider that the user added. Without it the request goes to Aria Router. */
+  provider?: ProviderConnection & { tools: boolean }
   signal: AbortSignal
 }): AsyncGenerator<ChatEvent, void, undefined> {
-  const { model, thinking, signal } = options
+  const { model, thinking, provider, signal } = options
+  const useTools = provider?.tools ?? true
   const messages: Message[] = [{ role: "system", content: SYSTEM_PROMPT }, ...options.messages.map(toMessage)]
   let usage: TokenUsage | undefined
 
@@ -71,12 +75,16 @@ export async function* runAgent(options: {
         model,
         messages,
         thinking,
-        max_tokens: thinking && thinking !== "off" ? MAX_TOKENS_THINKING : MAX_TOKENS,
-        tools: toolDefinitions,
-        // On the last step the model has to answer with what it already has.
-        ...(step === MAX_STEPS && { tool_choice: "none" as const }),
+        // Other providers keep their own limit: OpenAI's reasoning models reject max_tokens.
+        ...(!provider && { max_tokens: thinking && thinking !== "off" ? MAX_TOKENS_THINKING : MAX_TOKENS }),
+        ...(useTools && {
+          tools: toolDefinitions,
+          // On the last step the model has to answer with what it already has.
+          ...(step === MAX_STEPS && { tool_choice: "none" as const }),
+        }),
       },
-      signal
+      signal,
+      provider && { baseURL: provider.baseURL, apiKey: provider.apiKey }
     )
     if (step === 1) yield { type: "start", model }
 
