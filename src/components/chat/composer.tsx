@@ -18,18 +18,29 @@ import { useAttachments } from "./use-attachments"
 const EFFORTS: PromptEffort[] = [{ id: "send", label: "Kirim" }]
 
 const THINKING_LABELS: Record<ThinkingLevel, { name: string; description: string }> = {
+  default: { name: "Default", description: "Mengikuti bawaan model" },
   off: { name: "Off", description: "Langsung menjawab, paling cepat" },
   low: { name: "Low", description: "Berpikir singkat" },
   high: { name: "High", description: "Lebih teliti, lebih lambat" },
   max: { name: "Max", description: "Paling teliti dan paling mahal" },
 }
-const THINKING_OPTIONS: PickerModel[] = THINKING_LEVELS.map((id) => ({
-  id,
-  ...THINKING_LABELS[id],
-  // The picker shows this as the heading above the options.
-  provider: "Thinking mode",
-  icon: <LightbulbIcon className={cn("size-4", id === "off" ? "text-muted-foreground" : "text-signal")} />,
-}))
+
+/** Default also says which level it is for this model, when that is known. */
+function toThinkingOptions(defaultThinking: ModelOption["defaultThinking"]): PickerModel[] {
+  return THINKING_LEVELS.map((id) => ({
+    id,
+    ...THINKING_LABELS[id],
+    ...(id === "default" &&
+      defaultThinking && { description: `Bawaan model ini: ${THINKING_LABELS[defaultThinking].name}` }),
+    // The picker shows this as the heading above the options.
+    provider: "Thinking mode",
+    icon: (
+      <LightbulbIcon
+        className={cn("size-4", (id === "default" ? defaultThinking : id) === "off" ? "text-muted-foreground" : "text-signal")}
+      />
+    ),
+  }))
+}
 
 const priceFormat = new Intl.NumberFormat("id-ID", { style: "currency", currency: "USD", maximumFractionDigits: 3 })
 
@@ -77,6 +88,7 @@ export function Composer({
 }: ComposerProps) {
   const [draft, setDraft] = useState("")
   const pickerModels = useMemo(() => models.map(toPickerModel), [models])
+  const thinkingOptions = useMemo(() => toThinkingOptions(model?.defaultThinking), [model?.defaultThinking])
   const canThink = model?.supportsThinking ?? true
   const canSee = model?.supportsVision ?? true
   const attachments = useAttachments()
@@ -218,7 +230,7 @@ export function Composer({
             )}
             <ModelPicker
               label="Tingkat berpikir"
-              models={THINKING_OPTIONS}
+              models={thinkingOptions}
               value={canThink ? thinking : "off"}
               onChange={(id) => onThinkingChange(id as ThinkingLevel)}
               searchable={false}

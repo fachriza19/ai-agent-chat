@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import type { ModelOption } from "../chat-protocol.ts"
+import type { ModelOption, ThinkingLevel } from "../chat-protocol.ts"
 import { listModels, logError } from "./router.ts"
 
 const FRESH_MS = 10 * 60_000
@@ -33,6 +33,19 @@ const PROVIDERS: Record<string, string> = {
   "z.ai": "Z.ai",
 }
 
+/**
+ * The models' own thinking level. DeepSeek documents `high` for V4.1 Flash, which also serves
+ * the old name `deepseek-v4-flash`: https://api-docs.deepseek.com/guides/thinking_mode
+ * `:fast` and `:night` are the router's variants of it and have no documentation of their own.
+ */
+const DEFAULT_LEVELS = new Map<string, ModelOption["defaultThinking"]>([
+  ["deepseek-flash", "high"],
+  ["deepseek-v4-flash", "high"],
+  ["deepseek-v4.1-flash-1017", "high"],
+  ["deepseek-v4.1-flash:fast", "high"],
+  ["deepseek-v4.1-flash:night", "high"],
+])
+
 /** Keeps chat models only and skips entries that do not look as expected. */
 export function parseModels(body: unknown): ModelOption[] {
   const data = z.object({ data: z.array(z.unknown()) }).parse(body).data
@@ -41,6 +54,7 @@ export function parseModels(body: unknown): ModelOption[] {
       const { data: model } = gatewayModel.safeParse(item)
       if (!model || (model.mode && model.mode !== "chat")) return []
       const owner = model.owned_by ?? ""
+      const defaultThinking = model.supports_reasoning ? DEFAULT_LEVELS.get(model.id) : undefined
       return [
         {
           id: model.id,
@@ -48,6 +62,7 @@ export function parseModels(body: unknown): ModelOption[] {
           provider: PROVIDERS[owner] ?? (owner || "Lainnya"),
           supportsThinking: model.supports_reasoning ?? false,
           supportsVision: model.supports_vision ?? false,
+          ...(defaultThinking && { defaultThinking }),
           ...(model.pricing && {
             pricePerMillion: {
               prompt: model.pricing.prompt * 1e6,
@@ -100,4 +115,13 @@ export async function getModels(): Promise<{ models: ModelOption[]; defaultModel
 export async function findModel(id?: string): Promise<ModelOption | undefined> {
   const { models, defaultModel } = await getModels()
   return models.find((model) => model.id === (id ?? defaultModel))
+}
+
+/**
+ * The level to ask the router for, or undefined for a model that cannot think. The model's own
+ * level is sent explicitly, because the router does not reliably apply it when none is sent.
+ */
+export function resolveThinking(model: ModelOption | undefined, level: ThinkingLevel): ThinkingLevel | undefined {
+  if (!model?.supportsThinking) return undefined
+  return level === "default" ? (model.defaultThinking ?? "default") : level
 }

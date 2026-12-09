@@ -1,7 +1,7 @@
 import { MAX_IMAGES, MAX_MESSAGE_CHARS, MAX_MESSAGES, type ChatEvent } from "@/lib/chat-protocol"
 import { runAgent } from "@/lib/server/agent"
 import { chatRequestSchema, imagesIn } from "@/lib/server/chat-request"
-import { findModel } from "@/lib/server/models"
+import { findModel, resolveThinking } from "@/lib/server/models"
 import { errorResponse, readRequest } from "@/lib/server/request"
 import { logError, mapError } from "@/lib/server/router"
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const events = runAgent({
     messages: body.messages,
     model: model?.id ?? "",
-    thinking: model?.supportsThinking ? body.thinking : undefined,
+    thinking: resolveThinking(model, body.thinking),
     signal,
   })
 

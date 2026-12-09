@@ -44,7 +44,8 @@ test("chatRequestSchema: thinking levels and reasoning of earlier replies", () =
       messages: [user(undefined, "a"), { role: "assistant", content: "b", reasoning }, user(undefined, "c")],
       thinking,
     })
-  assert.equal(parse().data?.thinking, "high")
+  assert.equal(parse().data?.thinking, "default")
+  assert.equal(parse("default").data?.thinking, "default")
   assert.equal(parse("off", "karena").data?.thinking, "off")
   assert.ok(!parse("medium").success)
   assert.ok(!parse("low", "x".repeat(MAX_REASONING_CHARS + 1)).success)

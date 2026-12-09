@@ -57,7 +57,7 @@ Semuanya hanya dibaca di server. Jangan beri awalan `NEXT_PUBLIC_`, dan jalankan
 
 **Model.** `GET /api/models` mengambil daftar dari router dan menyimpannya di memori selama 10 menit. Yang ditawarkan hanya model chat yang juga ada di `ALLOWED_MODELS`, dengan badge Vision dan Thinking dari data router. `/api/chat` dan `/api/receipt` menolak model lain. Jika daftar router tidak bisa dimuat, model di `ALLOWED_MODELS` tetap bisa dipakai, tetapi tanpa gambar dan tanpa pilihan berpikir.
 
-**Tingkat berpikir.** Off, Low, High, atau Max, dikirim sebagai `reasoning_effort` `none`, `low`, `high`, atau `max`. Pilihannya diingat per model di `localStorage`, dan model yang belum pernah diatur memakai High, sama seperti bawaan DeepSeek. Proses berpikir tampil di blok "Proses berpikir", disimpan bersama jawabannya, dan dikirim kembali sebagai `reasoning_content` pada giliran berikutnya. Lihat [hasil uji `thinking`](#hasil-uji-thinking).
+**Tingkat berpikir.** Default, Off, Low, High, atau Max. Default memakai bawaan model itu sendiri, yaitu High untuk kelima model DeepSeek Flash di `DEFAULT_LEVELS` (`src/lib/server/models.ts`). Untuk model lain, Default tidak mengirim `reasoning_effort`, jadi router yang menentukan. Pilihan selain Default dikirim sebagai `reasoning_effort` `none`, `low`, `high`, atau `max`. Pilihannya diingat per model di `localStorage`, dan model yang belum pernah diatur memakai Default. Proses berpikir tampil di blok "Proses berpikir", disimpan bersama jawabannya, dan dikirim kembali sebagai `reasoning_content` pada giliran berikutnya. Lihat [hasil uji `thinking`](#hasil-uji-thinking).
 
 **Usage.** Token dan biaya tampil di bawah tiap jawaban, dijumlahkan dari semua langkah alat. Total percakapan ada di footer dan ikut menghitung jawaban yang dibuat ulang.
 
@@ -100,7 +100,9 @@ Diuji langsung ke router pada 8 Desember 2026:
 | `reasoning_effort: "none"` | Tidak berpikir | Tidak berpikir |
 | `reasoning_effort: "low"`, `"high"`, `"max"` | Berpikir | Berpikir |
 
-- Router tidak meneruskan `thinking`, jadi aplikasi hanya memakai `reasoning_effort` dan selalu mengirimnya. Dengan begitu semua model berperilaku sama.
+- Baris "Tanpa parameter" tidak stabil. Pada 9 Desember 2026, `deepseek-flash`, `deepseek-v4-flash`, `deepseek-v4.1-flash-1017`, dan `deepseek-v4.1-flash:fast` semuanya tidak berpikir tanpa parameter. `deepseek-v4.1-flash:night` membalas 502, jadi tidak teruji hari itu.
+- [Bawaan resmi DeepSeek](https://api-docs.deepseek.com/guides/thinking_mode) adalah berpikir dengan effort `high`. `deepseek-flash` dan nama lama `deepseek-v4-flash` [dilayani DeepSeek-V4.1-Flash-1017](https://api-docs.deepseek.com/quick_start/pricing). `:fast` dan `:night` adalah varian router tanpa dokumentasi sendiri, jadi dianggap sama dengan model dasarnya.
+- Karena router tidak selalu mengikuti bawaan itu, Default mengirim `reasoning_effort: "high"` secara eksplisit untuk kelima model tersebut. Parameter `thinking` tidak dipakai karena router tidak meneruskannya.
 - `none`, `low`, `high`, dan `max` adalah [nilai resmi DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion). Dokumentasi router hanya menyebut `low`, `medium`, dan `high`. `medium` tidak ditawarkan karena DeepSeek memperlakukannya sama dengan `high`.
 - Thinking High dengan pemanggilan alat lalu pertanyaan lanjutan tidak menghasilkan 400. Saat diuji, router juga menerima riwayat tanpa `reasoning_content`.
 - `usage.cost` bernilai 0 pada respons tanpa streaming. Karena itu scan struk juga memakai streaming di server.

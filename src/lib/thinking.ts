@@ -17,9 +17,13 @@ export function parseLevels(saved: string | null): Record<string, ThinkingLevel>
 }
 
 /** Every model keeps its own level. One that was never set uses the default. */
+export function levelFor(levels: Record<string, ThinkingLevel>, model: string | undefined): ThinkingLevel {
+  return (model && levels[model]) || DEFAULT_THINKING
+}
+
 export function useThinking(model: string | undefined) {
   const levels = parseLevels(usePreference(thinkingPreference))
-  const thinking = (model && levels[model]) || DEFAULT_THINKING
+  const thinking = levelFor(levels, model)
   function setThinking(level: ThinkingLevel) {
     if (model) thinkingPreference.set(JSON.stringify({ ...levels, [model]: level }))
   }

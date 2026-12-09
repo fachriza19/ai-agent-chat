@@ -12,6 +12,7 @@ test("buildRequest: maps the thinking level to an effort", () => {
   assert.deepEqual(buildRequest(base), base)
   assert.deepEqual(buildRequest({ ...base, thinking: "off" }), { ...base, reasoning_effort: "none" })
   assert.deepEqual(buildRequest({ ...base, thinking: "max" }), { ...base, reasoning_effort: "max" })
+  assert.deepEqual(buildRequest({ ...base, thinking: "default" }), base)
 })
 
 test("mapError: every documented status has its own code and hides provider text", () => {

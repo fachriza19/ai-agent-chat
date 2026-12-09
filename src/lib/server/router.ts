@@ -29,11 +29,12 @@ export type RouterRequest = Omit<CreateParams, "stream" | "stream_options" | "re
 }
 
 /**
- * Always sends an effort, because the models differ in what they do without one. DeepSeek's
- * `thinking` parameter is not used: the router ignored it when tested. See the README.
+ * `default` sends no effort, so the router decides. That is only for models whose own level is
+ * not known, see `resolveThinking`. DeepSeek's `thinking` parameter is not used: the router
+ * ignored it when tested. See the README.
  */
 export function buildRequest({ thinking, ...params }: RouterRequest): CreateParams {
-  if (!thinking) return params
+  if (!thinking || thinking === "default") return params
   return { ...params, reasoning_effort: thinking === "off" ? "none" : thinking }
 }
 

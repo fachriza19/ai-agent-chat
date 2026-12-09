@@ -10,17 +10,21 @@ export const MAX_IMAGES = 10
 /** Length of all images in one request together, as data URLs. */
 export const MAX_IMAGES_CHARS = 10 * 1024 * 1024
 
-/** DeepSeek's effort levels. It also accepts `medium`, but treats it as `high`. */
-export const THINKING_LEVELS = ["off", "low", "high", "max"] as const
-/** What DeepSeek itself uses when nothing is set. */
-export const DEFAULT_THINKING: ThinkingLevel = "high"
+/**
+ * `default` is the model's own setting. The others are DeepSeek's effort levels. It also
+ * accepts `medium`, but treats it as `high`.
+ */
+export const THINKING_LEVELS = ["default", "off", "low", "high", "max"] as const
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
+export const DEFAULT_THINKING: ThinkingLevel = "default"
 
 export type ModelOption = {
   id: string
   name: string
   provider: string
   supportsThinking: boolean
+  /** What `default` means for this model. Missing when that is not known. */
+  defaultThinking?: Exclude<ThinkingLevel, "default">
   supportsVision: boolean
   /** USD per one million tokens. */
   pricePerMillion?: { prompt: number; completion: number }

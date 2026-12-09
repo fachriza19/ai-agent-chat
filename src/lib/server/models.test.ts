@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { parseModels, pickModels } from "./models.ts"
+import { parseModels, pickModels, resolveThinking } from "./models.ts"
 
 test("parseModels: keeps chat models, converts prices and skips malformed entries", () => {
   const models = parseModels({
@@ -43,4 +43,27 @@ test("pickModels: without a list, the allowed models have no capabilities", () =
   assert.equal(model.id, "a")
   assert.equal(model.supportsVision, false)
   assert.equal(model.supportsThinking, false)
+})
+
+test("resolveThinking: Default becomes the model's own level, and any other choice is kept", () => {
+  const ids = [
+    "deepseek-flash", "deepseek-v4-flash", "deepseek-v4.1-flash-1017", "deepseek-v4.1-flash:fast", "deepseek-v4.1-flash:night",
+  ]
+  for (const model of parseModels({ data: ids.map((id) => ({ id, supports_reasoning: true })) })) {
+    assert.equal(resolveThinking(model, "default"), "high", model.id)
+    assert.equal(resolveThinking(model, "off"), "off", model.id)
+  }
+})
+
+test("resolveThinking: Default stays Default when the model's own level is not known", () => {
+  const [model] = parseModels({ data: [{ id: "baru", supports_reasoning: true }] })
+  assert.equal(resolveThinking(model, "default"), "default")
+  assert.equal(resolveThinking(model, "low"), "low")
+})
+
+test("resolveThinking: nothing for a model that cannot think", () => {
+  const [model] = parseModels({ data: [{ id: "deepseek-flash", supports_reasoning: false }] })
+  assert.equal(resolveThinking(model, "default"), undefined)
+  assert.equal(resolveThinking(model, "high"), undefined)
+  assert.equal(resolveThinking(undefined, "high"), undefined)
 })
