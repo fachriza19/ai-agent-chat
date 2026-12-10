@@ -41,7 +41,7 @@ export function ConversationList({ conversations, activeId, saveFailed, onSelect
                   type="button"
                   onClick={() => onSelect(id)}
                   aria-current={id === activeId ? "true" : undefined}
-                  className="min-w-0 flex-1 truncate rounded-lg px-2.5 py-2.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="min-w-0 flex-1 truncate rounded-lg px-2.5 py-2.5 text-left pointer-coarse:py-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   {title}
                 </button>

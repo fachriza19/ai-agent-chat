@@ -1,7 +1,7 @@
 "use client"
 
-import { RotateCcwIcon } from "lucide-react"
-import { memo, useEffect, useLayoutEffect, useRef } from "react"
+import { ArrowDownIcon, RotateCcwIcon } from "lucide-react"
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { StreamingResponse } from "@/components/ui/streaming-response"
@@ -136,6 +136,10 @@ export function MessageList({ messages, phase, onRetry }: MessageListProps) {
   // Follow new text until the reader scrolls up, and again once they return to the end.
   const following = useRef(true)
   const lastTop = useRef(0)
+  // Far enough from the end that the newest text is out of sight, which shows the way back down.
+  const [away, setAway] = useState(false)
+  const measureAway = (element: HTMLElement) =>
+    setAway(element.scrollHeight - element.scrollTop - element.clientHeight > element.clientHeight / 2)
 
   const lastUserId = messages.findLast((message) => message.role === "user")?.id
   useLayoutEffect(() => {
@@ -148,6 +152,8 @@ export function MessageList({ messages, phase, onRetry }: MessageListProps) {
     if (!element || !content.current) return
     const observer = new ResizeObserver(() => {
       if (following.current) element.scrollTop = element.scrollHeight
+      // A reply that grows below the reader moves the end away without a scroll.
+      else measureAway(element)
     })
     observer.observe(content.current)
     // It shrinks when the message box grows.
@@ -163,24 +169,46 @@ export function MessageList({ messages, phase, onRetry }: MessageListProps) {
     if (atEnd) following.current = true
     else if (element.scrollTop < lastTop.current) following.current = false
     lastTop.current = element.scrollTop
+    measureAway(element)
+  }
+
+  function scrollToEnd() {
+    const element = scroller.current
+    if (!element) return
+    following.current = true
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    element.scrollTo({ top: element.scrollHeight, behavior: smooth ? "smooth" : "auto" })
   }
 
   return (
-    <div ref={scroller} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]">
-      <div ref={content} className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-8">
-        {messages.map((message, index) => {
-          const isLast = index === messages.length - 1
-          return (
-            <MessageRow
-              key={message.id}
-              message={message}
-              isLast={isLast}
-              phase={isLast ? phase : undefined}
-              onRetry={onRetry}
-            />
-          )
-        })}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div ref={scroller} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]">
+        <div ref={content} className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6 sm:py-8">
+          {messages.map((message, index) => {
+            const isLast = index === messages.length - 1
+            return (
+              <MessageRow
+                key={message.id}
+                message={message}
+                isLast={isLast}
+                phase={isLast ? phase : undefined}
+                onRetry={onRetry}
+              />
+            )
+          })}
+        </div>
       </div>
+      {away && (
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Ke pesan terbaru"
+          onClick={scrollToEnd}
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card shadow-md animate-in fade-in-0 zoom-in-90 dark:bg-card dark:hover:bg-accent"
+        >
+          <ArrowDownIcon />
+        </Button>
+      )}
     </div>
   )
 }

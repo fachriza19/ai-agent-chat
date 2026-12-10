@@ -85,7 +85,7 @@ export function ProvidersPage() {
   }
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <div className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
         <Button asChild variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground">
           <Link href="/">

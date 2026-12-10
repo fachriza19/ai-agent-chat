@@ -11,7 +11,7 @@ import type { PreparedImage } from "@/lib/image"
 import { useModels } from "@/lib/models"
 import { useSystemThemeSync } from "@/lib/theme"
 import { useThinking } from "@/lib/thinking"
-import { formatUsage } from "@/lib/usage"
+import { formatUsage, formatUsageShort } from "@/lib/usage"
 
 import { AgentOrb } from "./agent-orb"
 import { Composer } from "./composer"
@@ -29,21 +29,29 @@ const SUGGESTIONS = [
 
 function EmptyState({ onSend }: { onSend: (content: string) => void }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-8">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:py-8">
       <div className="m-auto flex flex-col items-center text-center">
-        <AgentOrb live size={184} />
-        <h1 className="mt-8 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
+        {/*
+          Drawn at full size and shown smaller on phones and short screens, so the suggestions stay in view.
+          A phone on its side has room for the heading and the suggestions only.
+        */}
+        <AgentOrb
+          live
+          size={184}
+          className="size-32! sm:size-46! [@media(max-height:42rem)]:size-20! [@media(max-height:30rem)]:hidden!"
+        />
+        <h1 className="mt-6 text-2xl sm:mt-8 [@media(max-height:30rem)]:mt-0 font-semibold tracking-tight text-balance sm:text-3xl">
           Ada yang bisa dibantu?
         </h1>
-        <p className="mt-2 max-w-sm text-pretty text-muted-foreground">
+        <p className="mt-2 max-w-sm text-pretty text-muted-foreground [@media(max-height:30rem)]:hidden">
           Saya bisa melihat gambar, membaca halaman web, berhitung, dan mengecek waktu.
         </p>
-        <div className="mt-6 flex max-w-xl flex-wrap justify-center gap-2">
+        <div className="mt-6 flex max-w-xl flex-wrap justify-center gap-2 [@media(max-height:30rem)]:mt-4">
           {SUGGESTIONS.map((suggestion) => (
             <Button
               key={suggestion}
               variant="outline"
-              className="h-auto min-h-9 bg-card px-3.5 py-2 whitespace-normal"
+              className="h-auto min-h-9 bg-card px-3.5 py-2 whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-11"
               onClick={() => onSend(suggestion)}
             >
               {suggestion}
@@ -112,8 +120,9 @@ export function ChatApp() {
     </>
   )
 
+  // The insets are zero in a browser tab and make room for the notch and the home indicator on the home screen.
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <aside aria-label="Percakapan" className="hidden w-72 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
         <div className="p-4">
           <Button size="lg" variant="outline" className="w-full bg-card" onClick={startNewChat}>
@@ -132,7 +141,10 @@ export function ChatApp() {
                 <MenuIcon />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="gap-0 bg-sidebar">
+            <SheetContent
+              side="left"
+              className="gap-0 bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+            >
               <SheetHeader>
                 <SheetTitle>Percakapan</SheetTitle>
                 <SheetDescription className="sr-only">Pilih atau hapus percakapan yang tersimpan</SheetDescription>
@@ -152,7 +164,7 @@ export function ChatApp() {
           ) : (
             <EmptyState onSend={send} />
           )}
-          <div className="mx-auto w-full max-w-2xl px-4">
+          <div className="mx-auto w-full max-w-2xl px-3 sm:px-4">
             {receipt.scan && (
               <ReceiptCard scan={receipt.scan} onRetry={() => receipt.retry(receiptModel)} onClose={receipt.close} />
             )}
@@ -172,14 +184,20 @@ export function ChatApp() {
         </main>
 
         {/* The Rare UI licence requires this credit to stay visible. */}
-        <footer className="flex flex-wrap justify-center gap-x-4 px-4 pt-2 pb-3 text-xs text-muted-foreground">
-          {usage && <span className="tabular-nums">Total percakapan: {formatUsage(usage)}</span>}
+        <footer className="flex flex-wrap justify-center gap-x-4 px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[11px] text-muted-foreground sm:pt-2 sm:pb-3 sm:text-xs">
+          {usage && (
+            <>
+              <span className="tabular-nums max-sm:hidden">Total percakapan: {formatUsage(usage)}</span>
+              <span className="tabular-nums sm:hidden">Total {formatUsageShort(usage)}</span>
+            </>
+          )}
           <span>AI bisa keliru. Periksa info penting.</span>
           <a
             href="https://rareui.com"
             target="_blank"
             rel="noopener"
-            className="underline underline-offset-3 hover:text-foreground"
+            // The padding gives a fingertip room without moving the line.
+            className="-my-2 py-2 underline underline-offset-3 hover:text-foreground"
           >
             Orb by Rare UI
           </a>

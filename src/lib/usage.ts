@@ -21,3 +21,9 @@ export function formatUsage({ promptTokens, completionTokens, totalTokens, cost 
   const tokens = `${numberFormat.format(totalTokens)} token (${numberFormat.format(promptTokens)} masuk, ${numberFormat.format(completionTokens)} keluar)`
   return cost === undefined ? tokens : `${tokens}, biaya ${costFormat.format(cost)}`
 }
+
+/** Total tokens and cost, for a phone's footer, where the full breakdown takes two lines. */
+export function formatUsageShort({ totalTokens, cost }: TokenUsage) {
+  const tokens = `${numberFormat.format(totalTokens)} token`
+  return cost === undefined ? tokens : `${tokens} · ${costFormat.format(cost)}`
+}

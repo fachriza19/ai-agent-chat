@@ -4,7 +4,8 @@
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
  * Changed here: blocks are parsed by marked (tables, nested lists), more inline
- * Markdown, highlighted code, Indonesian labels, and no thumbs without onFeedback.
+ * Markdown, highlighted code, Indonesian labels, no thumbs without onFeedback, and 44px
+ * action buttons on touch screens.
  */
 'use client'
 
@@ -381,7 +382,7 @@ function IconButton({
             title={label}
             aria-pressed={pressed}
             className={cn(
-                'relative flex size-8 cursor-pointer items-center justify-center rounded-full outline-none transition-colors hover:bg-black/[0.05] hover:text-black focus-visible:ring-2 focus-visible:ring-black/20 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-white/30',
+                'relative flex size-8 cursor-pointer items-center justify-center rounded-full outline-none pointer-coarse:size-11 transition-colors hover:bg-black/[0.05] hover:text-black focus-visible:ring-2 focus-visible:ring-black/20 dark:hover:bg-white/[0.08] dark:hover:text-white dark:focus-visible:ring-white/30',
                 className,
             )}
             {...props}
@@ -543,7 +544,7 @@ function StreamingResponse({
                         initial={reduced ? false : 'hidden'}
                         animate="show"
                         exit="hidden"
-                        className="-ml-2 mt-2 flex items-center text-muted-foreground"
+                        className="-ml-2 mt-2 flex items-center text-muted-foreground pointer-coarse:-ml-3"
                     >
                         <motion.span variants={itemVariants}>
                             <IconButton label={copied ? 'Tersalin' : 'Salin'} onClick={copy}>

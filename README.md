@@ -48,6 +48,15 @@ Semuanya hanya dibaca di server. Jangan beri awalan `NEXT_PUBLIC_`, dan jalankan
 | `pnpm typecheck` | Pemeriksaan tipe |
 | `pnpm test` | Tes alat, validasi permintaan, parameter dan error router, struk, daftar model, usage, Markdown, dan rate limit dengan test runner bawaan Node.js |
 
+## Pasang di layar utama
+
+Aplikasi bisa dipasang seperti aplikasi biasa, dan terbuka layar penuh tanpa bilah browser. Butuh HTTPS, jadi pakai alamat deployment (misalnya Vercel), bukan `localhost` dari ponsel.
+
+- **iOS (Safari):** buka situsnya, ketuk tombol Bagikan, lalu **Tambahkan ke Layar Utama**.
+- **Android (Chrome):** buka situsnya, ketuk menu ⋮, lalu **Instal aplikasi** atau **Tambahkan ke layar utama**.
+
+Yang mengaturnya: `src/app/manifest.ts` (nama, warna, ikon untuk Android), metadata `appleWebApp` dan `viewport` di `src/app/layout.tsx`, `src/app/apple-icon.png` (ikon iOS 180×180), dan ikon 192/512 serta versi *maskable* di `public/icons/`. Tidak ada service worker, karena obrolan tetap butuh internet. Bilah status iOS selalu bertulisan putih, jadi area di belakangnya diberi warna navy di kedua tema, dan tata letak memakai `env(safe-area-inset-*)` supaya tidak tertutup notch dan garis home.
+
 ## Cara kerja
 
 1. Browser mengirim `{ messages, thinking, model }` ke `POST /api/chat`. Browser tidak pernah memanggil LLM langsung.

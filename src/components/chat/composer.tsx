@@ -11,6 +11,7 @@ import { MAX_MESSAGE_CHARS, THINKING_LEVELS, type ModelOption, type ThinkingLeve
 import type { PreparedImage } from "@/lib/image"
 import { cn } from "@/lib/utils"
 
+import { AttachMenu } from "./attach-menu"
 import { useAttachments } from "./use-attachments"
 
 // PromptBox can set effort by how long send is held. The visible control does that job
@@ -113,6 +114,11 @@ export function Composer({
         </p>
       )}
       <PromptBox
+        // The field is one line tall, so a tap anywhere on the box that is not a control writes in it.
+        onClick={(event) => {
+          const target = event.target as Element
+          if (!target.closest("button, a, input, textarea, label, [data-slot=model-picker]")) inputRef.current?.focus()
+        }}
         value={draft}
         onValueChange={setDraft}
         onSubmit={(content) => {
@@ -175,7 +181,7 @@ export function Composer({
             />
             <Tooltip>
               <TooltipTrigger asChild>
-                <span>
+                <span className="max-sm:hidden">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -205,7 +211,7 @@ export function Composer({
             />
             <Tooltip>
               <TooltipTrigger asChild>
-                <span>
+                <span className="max-sm:hidden">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -220,6 +226,12 @@ export function Composer({
               </TooltipTrigger>
               <TooltipContent>{canSee ? "Scan struk" : "Model ini tidak bisa melihat gambar"}</TooltipContent>
             </Tooltip>
+            <AttachMenu
+              canSee={canSee}
+              onAddImage={() => fileInput.current?.click()}
+              onScanReceipt={() => receiptInput.current?.click()}
+              className="rounded-full text-muted-foreground sm:hidden"
+            />
             {model && (
               <ModelPicker
                 models={pickerModels}

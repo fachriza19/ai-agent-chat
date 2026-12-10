@@ -5,6 +5,8 @@
  * Do not remove this notice or the visible Rare UI credit in the app.
  * Changed here: Indonesian labels, theme colours, a width limit for long names, badges, and
  * the label, panelWidth, compact and disabled props, so that it can also pick other things than models.
+ * On phones: a viewport that only changes height (the on-screen keyboard or the browser bars) keeps
+ * it open, the search field waits for a tap before it opens the keyboard, and the pill and rows are 44px tall.
  */
 'use client'
 
@@ -64,9 +66,37 @@ function RollingText({ text, roll, className }: { text: string; roll: boolean; c
         return { char, key: `${char}${seen[char]}` }
     })
 
+    // the name shrinks with the room it is given, and fades out at the edge only when it is cut
+    const ref = useRef<HTMLSpanElement>(null)
+    const [cut, setCut] = useState(false)
+    const measure = () => {
+        const el = ref.current
+        if (el) {
+            setCut(el.scrollWidth > el.clientWidth + 1)
+        }
+    }
+    useLayoutEffect(() => {
+        const el = ref.current
+        if (!el) {
+            return
+        }
+        const observer = new ResizeObserver(() => setCut(el.scrollWidth > el.clientWidth + 1))
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [])
+
     return (
-        <span aria-hidden className={cn('relative inline-flex max-w-26 overflow-x-clip whitespace-pre sm:max-w-64', className)}>
-            <AnimatePresence mode="popLayout" initial={false}>
+        <span
+            ref={ref}
+            aria-hidden
+            className={cn(
+                'relative inline-flex min-w-0 max-w-64 overflow-x-clip whitespace-pre',
+                cut && '[mask-image:linear-gradient(to_left,transparent,black_1.25rem)]',
+                className,
+            )}
+        >
+            {/* letters on their way out still overflow, so the edge is measured again once they are gone */}
+            <AnimatePresence mode="popLayout" initial={false} onExitComplete={measure}>
                 {letters.map(({ char, key }, i) => (
                     <motion.span
                         key={key}
@@ -262,7 +292,9 @@ function ModelPicker({
             placeRef.current = place
             heightRef.current = height
             content.style.transform = `translateX(${place.x}px) translateY(${place.y}px)`
-            ;(searchable ? inputRef.current : list)?.focus({ preventScroll: true })
+            // on a touch screen a focused field opens the keyboard over the list, so the search waits for a tap
+            const touch = window.matchMedia('(pointer: coarse)').matches
+            ;(searchable && !touch ? inputRef.current : list)?.focus({ preventScroll: true })
 
             if (reduced) {
                 content.style.clipPath = fullWindow
@@ -351,7 +383,15 @@ function ModelPicker({
                 close(selectedId, false)
             }
         }
-        const resize = () => close(selectedId, false)
+        // the on-screen keyboard and the browser bars change only the height, and they come and go
+        // as focus moves into or out of the picker, so only a new width (a turned phone, a resized window) closes it
+        let width = window.innerWidth
+        const resize = () => {
+            if (window.innerWidth !== width) {
+                close(selectedId, false)
+            }
+            width = window.innerWidth
+        }
         document.addEventListener('pointerdown', outside)
         window.addEventListener('resize', resize)
         return () => {
@@ -440,7 +480,7 @@ function ModelPicker({
     const roll = !reduced && selected.id !== picked
 
     return (
-        <div ref={rootRef} data-slot="model-picker" className={cn('relative inline-flex', className)} {...props}>
+        <div ref={rootRef} data-slot="model-picker" className={cn('relative inline-flex min-w-0', className)} {...props}>
             <button
                 ref={triggerRef}
                 type="button"
@@ -452,11 +492,13 @@ function ModelPicker({
                 onClick={() => (open ? close(selectedId, 'pointer') : show())}
                 onKeyDown={onTriggerKey}
                 className={cn(
-                    'flex h-8 cursor-pointer items-center gap-2 rounded-full pr-2 pl-2.5 text-[13px] font-medium text-black/90 outline-none transition-colors hover:bg-black/[0.05] focus-visible:ring-2 focus-visible:ring-black/15 disabled:pointer-events-none disabled:opacity-50 dark:text-white/90 dark:hover:bg-white/[0.07] dark:focus-visible:ring-white/25',
+                    'flex h-8 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full pr-2 pl-2.5 pointer-coarse:h-11 text-[13px] font-medium text-black/90 outline-none transition-colors hover:bg-black/[0.05] focus-visible:ring-2 focus-visible:ring-black/15 disabled:pointer-events-none disabled:opacity-50 dark:text-white/90 dark:hover:bg-white/[0.07] dark:focus-visible:ring-white/25',
+                    // only the icon shows on a phone, so the pill is widened to a square fingertip target
+                    compact && 'pointer-coarse:min-w-11 pointer-coarse:justify-center',
                     phase !== 'closed' && 'opacity-0',
                 )}
             >
-                <span ref={triggerIconRef} className="grid size-4 place-items-center">
+                <span ref={triggerIconRef} className="grid size-4 shrink-0 place-items-center">
                     <AnimatePresence mode="popLayout" initial={false}>
                         <motion.span
                             key={selected.id}
@@ -473,7 +515,7 @@ function ModelPicker({
                 </span>
                 <RollingText text={selected.name} roll={roll} className={compact ? 'max-sm:hidden' : undefined} />
                 <motion.span
-                    className="grid place-items-center max-sm:hidden"
+                    className="grid shrink-0 place-items-center max-sm:hidden"
                     animate={{ opacity: phase === 'closed' ? 0.45 : 0 }}
                     transition={reduced || phase !== 'closed' ? INSTANT : { duration: 0.25 }}
                 >
@@ -514,7 +556,7 @@ function ModelPicker({
                                     aria-controls={listId}
                                     aria-activedescendant={current ? `${id}-option-${active}` : undefined}
                                     aria-label="Cari model"
-                                    className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-black outline-none placeholder:text-black/35 dark:text-white dark:placeholder:text-white/35"
+                                    className="h-full min-w-0 flex-1 bg-transparent text-base text-black outline-none sm:text-[13px] placeholder:text-black/35 dark:text-white dark:placeholder:text-white/35"
                                 />
                             </div>
                         )}
@@ -527,7 +569,7 @@ function ModelPicker({
                             aria-label={`Pilihan ${label.toLowerCase()}`}
                             aria-activedescendant={!searchable && current ? `${id}-option-${active}` : undefined}
                             className="relative overflow-y-auto p-1.5 outline-none [scrollbar-width:none]"
-                            style={{ maxHeight: LIST_MAX_HEIGHT }}
+                            style={{ maxHeight: `min(${LIST_MAX_HEIGHT}px, 50dvh)` }}
                         >
                             <div
                                 ref={highlightRef}
@@ -555,7 +597,7 @@ function ModelPicker({
                                                 onMouseDown={(event) => event.preventDefault()}
                                                 onClick={() => choose(model, 'pointer')}
                                                 className={cn(
-                                                    'relative flex h-9 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium transition-colors',
+                                                    'relative flex h-11 cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] font-medium transition-colors pointer-fine:h-9',
                                                     i === active || model.id === foldTo
                                                         ? 'text-black/90 dark:text-white/90'
                                                         : 'text-black/65 dark:text-white/65',

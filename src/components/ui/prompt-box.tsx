@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels, theme colours, and the attachments and submittable props.
+ * Changed here: Indonesian labels, theme colours, the attachments and submittable props, and a 44px send button on touch screens.
  */
 'use client'
 
@@ -547,7 +547,7 @@ function PromptBox({
                     </AnimatePresence>
                 </span>
 
-                <div className="relative flex size-9 shrink-0 items-center justify-center">
+                <div className="relative flex size-9 shrink-0 items-center justify-center pointer-coarse:size-11">
                     <AnimatePresence>
                         {streaming && (
                             <motion.span
@@ -630,7 +630,7 @@ function PromptBox({
                             }
                         }}
                         className={cn(
-                            'relative flex size-9 touch-none items-center justify-center overflow-hidden rounded-full transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-black/20 dark:focus-visible:ring-white/30',
+                            'relative flex size-9 touch-none items-center pointer-coarse:size-11 justify-center overflow-hidden rounded-full transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-black/20 dark:focus-visible:ring-white/30',
                             ready
                                 ? 'cursor-pointer bg-primary text-primary-foreground'
                                 : 'cursor-default bg-black/[0.06] text-muted-foreground dark:bg-white/[0.08]',

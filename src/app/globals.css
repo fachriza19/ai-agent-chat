@@ -136,6 +136,8 @@
   }
   html {
     @apply font-sans;
+    /* Buttons show their own pressed state, so the grey flash on tap is not needed. */
+    -webkit-tap-highlight-color: transparent;
   }
   /* Tailwind leaves the arrow cursor on buttons. */
   :is(button, summary, select, label[for], [role="button"], [role="option"], [role="menuitem"], [role="tab"], [role="switch"]):not(:disabled, [aria-disabled="true"]) {

@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -12,6 +12,24 @@ const code = Geist_Mono({ variable: "--font-code", subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "Asisten AI",
   description: "Asisten AI yang bisa mengecek waktu, berhitung, dan membaca halaman web.",
+  applicationName: "Asisten AI",
+  // Opened from the iOS home screen, the app runs full screen under a see-through status bar.
+  appleWebApp: { title: "Asisten AI", statusBarStyle: "black-translucent" },
+  // iOS would otherwise turn prices and other numbers in replies into phone links.
+  formatDetection: { telephone: false },
+  // Next.js writes only the standard mobile-web-app-capable tag; iOS before 17 needs Apple's own.
+  other: { "apple-mobile-web-app-capable": "yes" },
+}
+
+export const viewport: Viewport = {
+  // Draws under the notch and the home indicator; the page pads itself with the safe-area insets.
+  viewportFit: "cover",
+  // Android shrinks the page above the keyboard, so the message box and the header both stay in view.
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f7f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b132b" },
+  ],
 }
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -22,6 +40,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        {/*
+          The status bar of the home-screen app always has white text, so it sits on navy in both themes.
+          The inset is zero in a browser tab, where this takes no room.
+        */}
+        <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[#0b132b]" />
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
       </body>
     </html>
