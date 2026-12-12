@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Rare UI components use black for ink, so this makes their light mode navy too. */
-  --color-black: #0b132b;
+  /* Rare UI components use black for ink, so this gives their light mode the palette's darkest grey. */
+  --color-black: #1e1f23;
   --color-signal: var(--signal);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -53,77 +53,83 @@
 }
 
 /*
- * Base palette: #0b132b, #1c2541, #3a506b, #5bc0be. The other blues and teals are tints of these.
- * Signal is the teal that marks the agent at work. Light mode darkens it so it stays readable.
+ * Base palette, darkest first: #1e1f23 Inkwell Inception, #24252b Black Russian, #313338 Ebony,
+ * #4b4d50 Cover of Night, #6b6d6f Platinum Grey, #9b9d9d Codex Grey. Dark mode uses them, with the chat
+ * one step darker still; light mode is the same cool grey turned around. Text stays off pure white and pure black
+ * so long replies are easy on the eyes, and body text clears 7:1 against its background.
+ * Green is the one accent, kept for what acts or is chosen: the send button, switches that are on,
+ * the open conversation, and signal, which marks the agent at work. Light mode darkens it to stay
+ * readable as text.
  */
 :root {
   color-scheme: light;
-  --signal: #257977;
+  --signal: #2e7d32;
 
-  --background: #f3f7f9;
-  --foreground: #0b132b;
+  --background: #f4f4f5;
+  --foreground: #1e1f23;
   --card: #ffffff;
-  --card-foreground: #0b132b;
+  --card-foreground: #1e1f23;
   --popover: #ffffff;
-  --popover-foreground: #0b132b;
-  --primary: #1c2541;
+  --popover-foreground: #1e1f23;
+  --primary: #2e7d32;
   --primary-foreground: #ffffff;
-  --secondary: #d8eeed;
-  --secondary-foreground: #0b132b;
-  --muted: #e9eff4;
-  --muted-foreground: #3a506b;
-  --accent: #dfe8ef;
-  --accent-foreground: #0b132b;
+  --secondary: #e4e5e7;
+  --secondary-foreground: #1e1f23;
+  --muted: #ececee;
+  --muted-foreground: #4b4d50;
+  --accent: #e6e7e9;
+  --accent-foreground: #1e1f23;
   --destructive: #b3261e;
-  --border: #d3dde6;
-  --input: #b9c8d5;
-  --ring: #3a506b;
+  --border: #dcdde0;
+  --input: #c6c7ca;
+  --ring: #2e7d32;
   --radius: 0.75rem;
-  --sidebar: #e6edf2;
-  --sidebar-foreground: #0b132b;
-  --sidebar-primary: #1c2541;
+  --sidebar: #ebebed;
+  --sidebar-foreground: #1e1f23;
+  --sidebar-primary: #2e7d32;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #cfe6e7;
-  --sidebar-accent-foreground: #0b132b;
-  --sidebar-border: #d3dde6;
-  --sidebar-ring: #3a506b;
+  --sidebar-accent: #dfe0e3;
+  --sidebar-accent-foreground: #1e1f23;
+  --sidebar-border: #dcdde0;
+  --sidebar-ring: #2e7d32;
   /* At least 3:1 against the background, the sidebar, and cards. */
-  --scrollbar-thumb: #71859a;
-  --scrollbar-thumb-hover: #3a506b;
+  --scrollbar-thumb: #8a8c8e;
+  --scrollbar-thumb-hover: #4b4d50;
 }
 
 .dark {
   color-scheme: dark;
-  --signal: #5bc0be;
+  --signal: #6fcf5a;
 
-  --background: #0b132b;
-  --foreground: #e8f1f5;
-  --card: #1c2541;
-  --card-foreground: #e8f1f5;
-  --popover: #1c2541;
-  --popover-foreground: #e8f1f5;
-  --primary: #5bc0be;
-  --primary-foreground: #0b132b;
-  --secondary: #3a506b;
-  --secondary-foreground: #e8f1f5;
-  --muted: #232e4d;
-  --muted-foreground: #a9bacd;
-  --accent: #2b3a59;
-  --accent-foreground: #e8f1f5;
+  /* A step below the palette so the reading area is the darkest surface; panels sit lighter on it. */
+  --background: #18191c;
+  --foreground: #e6e7e9;
+  --card: #24252b;
+  --card-foreground: #e6e7e9;
+  --popover: #24252b;
+  --popover-foreground: #e6e7e9;
+  --primary: #5fbf4f;
+  --primary-foreground: #1e1f23;
+  --secondary: #2e2f35;
+  --secondary-foreground: #e6e7e9;
+  --muted: #222327;
+  --muted-foreground: #9b9d9d;
+  --accent: #313338;
+  --accent-foreground: #e6e7e9;
   --destructive: #ff9a91;
-  --border: #2c3a58;
-  --input: #3a506b;
-  --ring: #5bc0be;
-  --sidebar: #080e21;
-  --sidebar-foreground: #e8f1f5;
-  --sidebar-primary: #5bc0be;
-  --sidebar-primary-foreground: #0b132b;
-  --sidebar-accent: #1c2541;
-  --sidebar-accent-foreground: #e8f1f5;
-  --sidebar-border: #1c2541;
-  --sidebar-ring: #5bc0be;
-  --scrollbar-thumb: #5b7290;
-  --scrollbar-thumb-hover: #a9bacd;
+  --border: #313338;
+  --input: #4b4d50;
+  --ring: #5fbf4f;
+  --sidebar: #1e1f23;
+  --sidebar-foreground: #e6e7e9;
+  --sidebar-primary: #5fbf4f;
+  --sidebar-primary-foreground: #1e1f23;
+  --sidebar-accent: #2b2c32;
+  --sidebar-accent-foreground: #e6e7e9;
+  --sidebar-border: #26272d;
+  --sidebar-ring: #5fbf4f;
+  --scrollbar-thumb: #7a7c7e;
+  --scrollbar-thumb-hover: #9b9d9d;
 }
 
 @keyframes breathe {

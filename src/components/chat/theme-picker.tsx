@@ -5,13 +5,13 @@ import { usePreference } from "@/lib/preference"
 import { themePreference } from "@/lib/theme"
 
 // Miniatures of this app's own light and dark colours from globals.css.
-const LIGHT = { sidebar: "#e6edf2", panel: "#ffffff", border: "#d3dde6", strong: "#5bc0be", muted: "#cfe6e7", tile: "#f3f7f9" }
-const DARK = { sidebar: "#0b132b", panel: "#1c2541", border: "#2c3a58", strong: "#5bc0be", muted: "#3a506b", tile: "#232e4d" }
+const LIGHT = { sidebar: "#ebebed", panel: "#ffffff", border: "#dcdde0", strong: "#2e7d32", muted: "#dfe0e3", tile: "#f4f4f5" }
+const DARK = { sidebar: "#1e1f23", panel: "#24252b", border: "#313338", strong: "#5fbf4f", muted: "#4b4d50", tile: "#18191c" }
 
 const THEMES: ThemeOption[] = [
   { value: "light", label: "Terang", colors: LIGHT },
   { value: "dark", label: "Gelap", colors: DARK },
-  { value: "system", label: "Otomatis", colors: { ...LIGHT, sidebar: DARK.sidebar, muted: "#3a506b" } },
+  { value: "system", label: "Otomatis", colors: { ...LIGHT, sidebar: DARK.sidebar, muted: "#4b4d50" } },
 ]
 
 export function ThemePicker() {

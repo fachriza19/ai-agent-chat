@@ -34,7 +34,7 @@ export function ConversationList({ conversations, activeId, saveFailed, onSelect
                 key={id}
                 className={cn(
                   "group flex items-center gap-1 rounded-lg pr-1 hover:bg-sidebar-accent/60",
-                  id === activeId && "bg-sidebar-accent hover:bg-sidebar-accent"
+                  id === activeId && "bg-primary/12 text-primary hover:bg-primary/12"
                 )}
               >
                 <button

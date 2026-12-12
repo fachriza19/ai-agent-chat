@@ -57,7 +57,7 @@ Aplikasi bisa dipasang seperti aplikasi biasa, dan terbuka layar penuh tanpa bil
 
 Di ponsel, obrolan kosong menampilkan kartu **Pasang Asisten AI**. Di iPhone dan iPad tombol **Caranya** membuka langkah-langkahnya (Safari tidak punya tombol pasang yang bisa dipicu situs). Di Android tombol **Instal** membuka dialog pasang Chrome. Setelah kartunya ditutup, langkahnya tetap ada di menu samping lewat **Pasang aplikasi**, dan keduanya hilang setelah aplikasi dibuka dari layar utama. Logikanya ada di `src/lib/install.ts`, tampilannya di `src/components/chat/install-hint.tsx`.
 
-Yang mengaturnya: `src/app/manifest.ts` (nama, warna, ikon untuk Android), metadata `appleWebApp` dan `viewport` di `src/app/layout.tsx`, `src/app/apple-icon.png` (ikon iOS 180×180), dan ikon 192/512 serta versi *maskable* di `public/icons/`. Tidak ada service worker, karena obrolan tetap butuh internet. Bilah status iOS selalu bertulisan putih, jadi area di belakangnya diberi warna navy di kedua tema, dan tata letak memakai `env(safe-area-inset-*)` supaya tidak tertutup notch dan garis home.
+Yang mengaturnya: `src/app/manifest.ts` (nama, warna, ikon untuk Android), metadata `appleWebApp` dan `viewport` di `src/app/layout.tsx`, `src/app/apple-icon.png` (ikon iOS 180×180), dan ikon 192/512 serta versi *maskable* di `public/icons/`. Tidak ada service worker, karena obrolan tetap butuh internet. Bilah status iOS selalu bertulisan putih, jadi area di belakangnya diberi warna abu-abu tergelap palet (#1e1f23) di kedua tema, dan tata letak memakai `env(safe-area-inset-*)` supaya tidak tertutup notch dan garis home.
 
 ## Cara kerja
 

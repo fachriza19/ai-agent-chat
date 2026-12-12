@@ -23,10 +23,12 @@ import { ReceiptCard } from "./receipt-card"
 import { ThemePicker } from "./theme-picker"
 import { useReceiptScan } from "./use-receipt-scan"
 
+// Everyday tasks anyone might bring, none of which needs a search key on the server.
 const SUGGESTIONS = [
-  "Jam berapa sekarang di Jakarta?",
-  "Ringkas halaman https://nextjs.org",
-  "Hitung PPN 11% dari Rp1.250.000",
+  { label: "Tulis", prompt: "Bantu tulis pesan izin tidak masuk kerja karena sakit, singkat dan sopan" },
+  { label: "Jelaskan", prompt: "Jelaskan cara kerja inflasi dengan contoh sehari-hari" },
+  { label: "Rencanakan", prompt: "Buat menu makan sehat seminggu dengan anggaran Rp300 ribu" },
+  { label: "Hitung", prompt: "Hitung cicilan KPR Rp500 juta, bunga 7% per tahun, tenor 15 tahun" },
 ]
 
 function EmptyState({ onSend, children }: { onSend: (content: string) => void; children: ReactNode }) {
@@ -48,16 +50,18 @@ function EmptyState({ onSend, children }: { onSend: (content: string) => void; c
         <p className="mt-2 max-w-sm text-pretty text-muted-foreground [@media(max-height:30rem)]:hidden">
           Saya bisa melihat gambar, membaca halaman web, berhitung, dan mengecek waktu.
         </p>
-        <div className="mt-6 flex max-w-xl flex-wrap justify-center gap-2 [@media(max-height:30rem)]:mt-4">
-          {SUGGESTIONS.map((suggestion) => (
-            <Button
-              key={suggestion}
-              variant="outline"
-              className="h-auto min-h-9 bg-card px-3.5 py-2 whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-11"
-              onClick={() => onSend(suggestion)}
+        {/* Two cards on phones, so the heading and the message box stay in view. */}
+        <div className="mt-6 grid w-full max-w-xl gap-2 sm:grid-cols-2 [@media(max-height:30rem)]:mt-4">
+          {SUGGESTIONS.map(({ label, prompt }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onSend(prompt)}
+              className="flex flex-col gap-1 rounded-xl border border-border bg-card px-3.5 py-3 text-left transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:nth-[n+3]:hidden"
             >
-              {suggestion}
-            </Button>
+              <span className="font-mono text-[11px] font-medium tracking-wider text-primary uppercase">{label}</span>
+              <span className="text-sm text-pretty text-muted-foreground">{prompt}</span>
+            </button>
           ))}
         </div>
       </div>

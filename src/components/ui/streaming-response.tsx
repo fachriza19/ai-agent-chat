@@ -362,7 +362,7 @@ const FencedCode = memo(function FencedCode({ lang, text }: { lang: string; text
             language={lang}
             filename={copyReady ? 'Siap disalin' : lang || 'teks'}
             prose={copyReady}
-            accent="#257977"
+            accent="#3f9a3a"
             showLineNumbers={false}
             style={{ '--cb-bg': 'var(--card)', '--cb-border': 'var(--border)' } as React.CSSProperties}
         />

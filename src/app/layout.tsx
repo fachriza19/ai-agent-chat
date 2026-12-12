@@ -27,8 +27,8 @@ export const viewport: Viewport = {
   // Android shrinks the page above the keyboard, so the message box and the header both stay in view.
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f7f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b132b" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f4f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#18191c" },
   ],
 }
 
@@ -41,10 +41,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body>
         {/*
-          The status bar of the home-screen app always has white text, so it sits on navy in both themes.
+          The status bar of the home-screen app always has white text, so it sits on the darkest grey in both themes.
           The inset is zero in a browser tab, where this takes no room.
         */}
-        <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[#0b132b]" />
+        <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[#1e1f23]" />
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
       </body>
     </html>

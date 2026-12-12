@@ -11,9 +11,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    // The navy of the dark theme and of the icons, so the splash screen and the icon match.
-    background_color: "#0b132b",
-    theme_color: "#0b132b",
+    // The darkest grey of the palette, so the splash screen and the icon match.
+    background_color: "#1e1f23",
+    theme_color: "#1e1f23",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

@@ -5,8 +5,8 @@ import FluidOrb from "@/components/ui/fluid-orb"
 import type { AgentPhase } from "@/lib/chat-store"
 import { cn } from "@/lib/utils"
 
-// The palette's teal. It is hex because the shader cannot read CSS variables.
-const ORB_COLOR = "#5bc0be"
+// The accent green, a shade darker: the shader blends it halfway to white. Hex because the shader cannot read CSS variables.
+const ORB_COLOR = "#3f9a3a"
 
 type AgentOrbProps = {
   size: number
@@ -46,7 +46,7 @@ export function AgentOrb({ size, phase, live = false, className }: AgentOrbProps
       style={{
         width: size,
         height: size,
-        background: `linear-gradient(to bottom, #fcffff 20%, color-mix(in srgb, ${ORB_COLOR} 50%, #fcffff) 50%, ${ORB_COLOR} 85%)`,
+        background: `linear-gradient(to bottom, #f4f4f5 20%, color-mix(in srgb, ${ORB_COLOR} 50%, #f4f4f5) 50%, ${ORB_COLOR} 85%)`,
       }}
     />
   )
