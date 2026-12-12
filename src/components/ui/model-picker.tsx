@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels, theme colours, a width limit for long names, badges, and
+ * Changed here: Indonesian labels, theme colours, a width limit for long names, badges, group tags, and
  * the label, panelWidth, compact and disabled props, so that it can also pick other things than models.
  * On phones: a viewport that only changes height (the on-screen keyboard or the browser bars) keeps
  * it open, the search field waits for a tap before it opens the keyboard, and the pill and rows are 44px tall.
@@ -28,6 +28,8 @@ export type PickerModel = {
     id: string
     name: string
     provider?: string
+    /** Shown beside the provider heading, such as "Bawaan". Models with a different tag form their own group. */
+    groupTag?: string
     icon?: React.ReactNode
     description?: string
     badges?: string[]
@@ -461,14 +463,14 @@ function ModelPicker({
     }
 
     let index = -1
-    const groups: { provider?: string; items: { model: PickerModel; index: number }[] }[] = []
+    const groups: { provider?: string; tag?: string; items: { model: PickerModel; index: number }[] }[] = []
     for (const model of filtered) {
         index += 1
         const last = groups[groups.length - 1]
-        if (last && last.provider === model.provider) {
+        if (last && last.provider === model.provider && last.tag === model.groupTag) {
             last.items.push({ model, index })
         } else {
-            groups.push({ provider: model.provider, items: [{ model, index }] })
+            groups.push({ provider: model.provider, tag: model.groupTag, items: [{ model, index }] })
         }
     }
 
@@ -577,10 +579,19 @@ function ModelPicker({
                                 className="pointer-events-none absolute top-0 right-1.5 left-1.5 rounded-[10px] bg-black/[0.05] opacity-0 dark:bg-white/[0.07]"
                             />
                             {groups.map((group, g) => (
-                                <div key={`${group.provider ?? ''}-${g}`} role="group" aria-label={group.provider}>
+                                <div
+                                    key={`${group.provider ?? ''}-${g}`}
+                                    role="group"
+                                    aria-label={group.tag ? `${group.provider} (${group.tag})` : group.provider}
+                                >
                                     {group.provider && (
-                                        <div className="px-2.5 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
+                                        <div className="flex items-center gap-1.5 px-2.5 pt-2 pb-1 text-[11px] font-medium text-muted-foreground">
                                             {group.provider}
+                                            {group.tag && (
+                                                <span className="rounded-[5px] border border-primary/30 bg-primary/10 px-1.5 py-0.5 text-[10px] leading-none text-primary">
+                                                    {group.tag}
+                                                </span>
+                                            )}
                                         </div>
                                     )}
                                     {group.items.map(({ model, index: i }) => {

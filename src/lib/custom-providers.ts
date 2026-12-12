@@ -39,6 +39,11 @@ function parseModel(value: unknown): CustomModel[] {
   return [{ id: model.id, vision: model.vision === true, thinking: model.thinking === true, tools: model.tools !== false }]
 }
 
+/** Model IDs typed or pasted in bulk: split on commas and line breaks only, trimmed, without repeats. */
+export function splitModelIds(text: string): string[] {
+  return [...new Set(text.split(/[,\r\n]+/).map((id) => id.trim()).filter(Boolean))]
+}
+
 /** Skips anything that is not a provider, such as one that an earlier version saved. */
 export function parseProviders(saved: string | null): CustomProvider[] {
   let data: unknown

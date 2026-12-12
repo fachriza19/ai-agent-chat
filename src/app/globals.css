@@ -87,6 +87,9 @@
   --sidebar-accent-foreground: #0b132b;
   --sidebar-border: #d3dde6;
   --sidebar-ring: #3a506b;
+  /* At least 3:1 against the background, the sidebar, and cards. */
+  --scrollbar-thumb: #71859a;
+  --scrollbar-thumb-hover: #3a506b;
 }
 
 .dark {
@@ -119,6 +122,8 @@
   --sidebar-accent-foreground: #e8f1f5;
   --sidebar-border: #1c2541;
   --sidebar-ring: #5bc0be;
+  --scrollbar-thumb: #5b7290;
+  --scrollbar-thumb-hover: #a9bacd;
 }
 
 @keyframes breathe {
@@ -133,6 +138,34 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  /* Thin, in the theme's colours. scrollbar-color is inherited; scrollbar-width is not. */
+  html {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  * {
+    scrollbar-width: thin;
+  }
+  /* Safari before 26.2 has scrollbar-width but not scrollbar-color, so it styles these instead. */
+  @supports not (scrollbar-color: auto) {
+    * {
+      scrollbar-width: auto;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      border: 2px solid transparent;
+      border-radius: 9999px;
+      background: var(--scrollbar-thumb) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: var(--scrollbar-thumb-hover);
+    }
   }
   html {
     @apply font-sans;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { customModelId, isCustomModelId, maskKey, parseProviders, requestTarget, toModelOptions } from "./custom-providers.ts"
+import { customModelId, isCustomModelId, maskKey, parseProviders, requestTarget, splitModelIds, toModelOptions } from "./custom-providers.ts"
 
 const provider = {
   id: "p1",
@@ -46,4 +46,14 @@ test("requestTarget: router ids pass through, custom ids carry the provider", ()
 test("maskKey: never shows the middle of a key", () => {
   assert.equal(maskKey("sk-test-1234567890"), "sk-…7890")
   assert.equal(maskKey("short"), "••••")
+})
+
+test("splitModelIds: splits on commas and line breaks, trims and drops repeats", () => {
+  assert.deepEqual(splitModelIds("gpt-5-mini, gpt-5\r\n\n  o4-mini \ngpt-5,,"), ["gpt-5-mini", "gpt-5", "o4-mini"])
+  assert.deepEqual(splitModelIds("meta-llama/llama-4:free"), ["meta-llama/llama-4:free"])
+  assert.deepEqual(splitModelIds(" , \n "), [])
+})
+
+test("splitModelIds: spaces and semicolons do not split", () => {
+  assert.deepEqual(splitModelIds("a b;c"), ["a b;c"])
 })

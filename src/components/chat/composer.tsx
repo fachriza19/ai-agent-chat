@@ -8,6 +8,7 @@ import { ModelPicker, type PickerModel } from "@/components/ui/model-picker"
 import { PromptBox, type PromptEffort } from "@/components/ui/prompt-box"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MAX_MESSAGE_CHARS, THINKING_LEVELS, type ModelOption, type ThinkingLevel } from "@/lib/chat-protocol"
+import { isCustomModelId } from "@/lib/custom-providers"
 import type { PreparedImage } from "@/lib/image"
 import { cn } from "@/lib/utils"
 
@@ -50,6 +51,8 @@ function toPickerModel({ id, name, provider, supportsVision, supportsThinking, p
     id,
     name,
     provider,
+    // Built into the app, as opposed to a model added on the Providers page.
+    groupTag: isCustomModelId(id) ? undefined : "Bawaan",
     icon: (
       <span className="grid size-4 place-items-center rounded-[5px] bg-secondary text-[10px] font-semibold text-secondary-foreground">
         {provider[0]}

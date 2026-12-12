@@ -1,7 +1,7 @@
 "use client"
 
 import { ArrowDownIcon, RotateCcwIcon } from "lucide-react"
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { StreamingResponse } from "@/components/ui/streaming-response"
@@ -124,15 +124,25 @@ const MessageRow = memo(function MessageRow({
   )
 })
 
+/**
+ * Holds the message box and footer at the bottom of a scroller. Being inside the scroller
+ * lets its scrollbar run the full height instead of stopping above the message box.
+ */
+export const DOCK_CLASS =
+  "sticky bottom-0 z-10 mt-auto bg-background before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-linear-to-t before:from-background"
+
 type MessageListProps = {
   messages: Message[]
   phase?: AgentPhase
   onRetry: () => void
+  /** The message box and footer, kept at the bottom. */
+  children: ReactNode
 }
 
-export function MessageList({ messages, phase, onRetry }: MessageListProps) {
+export function MessageList({ messages, phase, onRetry, children }: MessageListProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
   // Follow new text until the reader scrolls up, and again once they return to the end.
   const following = useRef(true)
   const lastTop = useRef(0)
@@ -156,8 +166,9 @@ export function MessageList({ messages, phase, onRetry }: MessageListProps) {
       else measureAway(element)
     })
     observer.observe(content.current)
-    // It shrinks when the message box grows.
+    // The window resizes, and the message box grows with its text.
     observer.observe(element)
+    if (dock.current) observer.observe(dock.current)
     return () => observer.disconnect()
   }, [])
 
@@ -181,34 +192,39 @@ export function MessageList({ messages, phase, onRetry }: MessageListProps) {
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scroller} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]">
-        <div ref={content} className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6 sm:py-8">
-          {messages.map((message, index) => {
-            const isLast = index === messages.length - 1
-            return (
-              <MessageRow
-                key={message.id}
-                message={message}
-                isLast={isLast}
-                phase={isLast ? phase : undefined}
-                onRetry={onRetry}
-              />
-            )
-          })}
-        </div>
+    <div
+      ref={scroller}
+      onScroll={handleScroll}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges]"
+    >
+      <div ref={content} className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6 sm:py-8 lg:max-w-3xl">
+        {messages.map((message, index) => {
+          const isLast = index === messages.length - 1
+          return (
+            <MessageRow
+              key={message.id}
+              message={message}
+              isLast={isLast}
+              phase={isLast ? phase : undefined}
+              onRetry={onRetry}
+            />
+          )
+        })}
       </div>
-      {away && (
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Ke pesan terbaru"
-          onClick={scrollToEnd}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-card shadow-md animate-in fade-in-0 zoom-in-90 dark:bg-card dark:hover:bg-accent"
-        >
-          <ArrowDownIcon />
-        </Button>
-      )}
+      <div ref={dock} className={DOCK_CLASS}>
+        {away && (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Ke pesan terbaru"
+            onClick={scrollToEnd}
+            className="absolute -top-12 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card shadow-md animate-in fade-in-0 zoom-in-90 dark:bg-card dark:hover:bg-accent"
+          >
+            <ArrowDownIcon />
+          </Button>
+        )}
+        {children}
+      </div>
     </div>
   )
 }
