@@ -354,6 +354,10 @@ function PromptBox({
         if (event.defaultPrevented || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) {
             return
         }
+        // On a phone, Enter writes a new line: there is no Shift key, and the send button is right there.
+        if (window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(any-pointer: fine)').matches) {
+            return
+        }
         event.preventDefault()
         if (!event.repeat) {
             begin('key')

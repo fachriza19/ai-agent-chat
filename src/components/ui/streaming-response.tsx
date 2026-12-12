@@ -5,7 +5,8 @@
  * Do not remove this notice or the visible Rare UI credit in the app.
  * Changed here: blocks are parsed by marked (tables, nested lists), more inline
  * Markdown, highlighted code, Indonesian labels, no thumbs without onFeedback, and 44px
- * action buttons on touch screens.
+ * action buttons on touch screens, and `renderLink` to show some links another way, such as
+ * inline citations.
  */
 'use client'
 
@@ -242,7 +243,13 @@ function Word({ animate, ink, children }: { animate: boolean; ink?: string; chil
     return <span ref={ref}>{children}</span>
 }
 
-type Ctx = { i: number; from: number; ink?: string; caret: React.ReactNode }
+export type RenderLink = (link: { href: string; text: string }) => React.ReactNode | null
+
+type Ctx = { i: number; from: number; ink?: string; caret: React.ReactNode; renderLink?: RenderLink }
+
+function plainText(nodes: Inline[]): string {
+    return nodes.map((node) => (node.type === 'text' || node.type === 'code' ? node.text : plainText(node.children))).join('')
+}
 
 function renderInline(nodes: Inline[], ctx: Ctx): React.ReactNode[] {
     return nodes.flatMap((node): React.ReactNode[] => {
@@ -286,6 +293,15 @@ function renderInline(nodes: Inline[], ctx: Ctx): React.ReactNode[] {
         }
         if (node.type === 'del') {
             return [<del key={`d${key}`}>{children}</del>]
+        }
+        // the link text was counted above, so words animate the same with or without renderLink
+        const custom = node.href && ctx.renderLink?.({ href: node.href, text: plainText(node.children) })
+        if (custom) {
+            return [
+                <Word key={`l${key}`} animate={ctx.i > ctx.from} ink={ctx.ink}>
+                    {custom}
+                </Word>,
+            ]
         }
         return [
             node.href ? (
@@ -420,6 +436,8 @@ export type StreamingResponseProps = Omit<React.ComponentProps<'div'>, 'children
     onFeedback?: (feedback: StreamingResponseFeedback) => void
     onRetry?: () => void
     onCopy?: (text: string) => void
+    /** Return a node to show a link your way, or null for the usual link. */
+    renderLink?: RenderLink
 }
 
 function StreamingResponse({
@@ -432,6 +450,7 @@ function StreamingResponse({
     onFeedback,
     onRetry,
     onCopy,
+    renderLink,
     className,
     ...props
 }: StreamingResponseProps) {
@@ -497,7 +516,7 @@ function StreamingResponse({
     const caretTrack = useRef<CaretTrack>(null)
     const caret = !settled ? <Caret key="caret" ink={ink} reduced={reduced} trackRef={caretTrack} /> : null
 
-    const ctx: Ctx = { i: 0, from: reduced ? Infinity : run ? 0 : initialWords, ink, caret }
+    const ctx: Ctx = { i: 0, from: reduced ? Infinity : run ? 0 : initialWords, ink, caret, renderLink }
     const blocks = parseBlocks(visible, settled)
     const content = blocks.map((block, n) => (
         <React.Fragment key={`b${run}-${n}`}>{renderBlock(block, ctx, n === blocks.length - 1 && !!caret, settled || n < blocks.length - 1)}</React.Fragment>

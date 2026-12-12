@@ -10,11 +10,13 @@ import {
   MAX_MESSAGE_CHARS,
   MAX_MESSAGES,
   MAX_REASONING_CHARS,
+  STALL_MS,
   type ChatError,
   type ChatEvent,
   type ChatRequestMessage,
   type FinishReason,
   type ProviderTarget,
+  type Source,
   type ThinkingLevel,
   type TokenUsage,
 } from "@/lib/chat-protocol"
@@ -29,7 +31,7 @@ export type ToolPart = {
   id: string
   name: string
   arguments: string
-  result?: { ok: boolean; summary: string }
+  result?: { ok: boolean; summary: string; sources?: Source[] }
 }
 export type AssistantPart = { type: "text" | "reasoning"; text: string } | ToolPart
 
@@ -52,6 +54,8 @@ export type Message = UserMessage | AssistantMessage
 export type Conversation = {
   id: string
   title: string
+  /** Set once the model has written the title, so it is asked only once. */
+  titled?: boolean
   updatedAt: number
   messages: Message[]
   /** Spent on replies that were asked again, which are no longer in `messages`. */
@@ -193,7 +197,7 @@ function applyEvent(message: AssistantMessage, event: ChatEvent): AssistantMessa
         ...message,
         parts: parts.map((part) =>
           part.type === "tool" && part.id === event.id
-            ? { ...part, result: { ok: event.ok, summary: event.summary } }
+            ? { ...part, result: { ok: event.ok, summary: event.summary, ...(event.sources && { sources: event.sources }) } }
             : part
         ),
       }
@@ -276,16 +280,32 @@ async function toRequestMessages(messages: Message[], vision: boolean): Promise<
   return result
 }
 
-async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<ChatEvent[]> {
+/**
+ * `onData` is called for every chunk, heartbeats included. An abort cancels the reader itself:
+ * a read on a connection that died while the phone slept may otherwise never settle.
+ */
+async function* readEvents(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  onData: () => void
+): AsyncGenerator<ChatEvent[]> {
   const reader = body.pipeThrough(new TextDecoderStream() as ReadableWritablePair<string, Uint8Array>).getReader()
+  const cancel = () => void reader.cancel(signal.reason).catch(() => {})
+  signal.addEventListener("abort", cancel, { once: true })
   let buffer = ""
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) return
-    const lines = (buffer + value).split("\n")
-    buffer = lines.pop() ?? ""
-    const events = lines.filter(Boolean).map((line) => JSON.parse(line) as ChatEvent)
-    if (events.length > 0) yield events
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      signal.throwIfAborted()
+      if (done) return
+      onData()
+      const lines = (buffer + value).split("\n")
+      buffer = lines.pop() ?? ""
+      const events = lines.filter(Boolean).map((line) => JSON.parse(line) as ChatEvent)
+      if (events.length > 0) yield events
+    }
+  } finally {
+    signal.removeEventListener("abort", cancel)
   }
 }
 
@@ -293,6 +313,14 @@ const NETWORK_ERROR: ChatError = {
   code: "network",
   message: "Koneksi ke server terputus. Periksa jaringan, lalu coba lagi.",
 }
+
+const STALLED_ERROR: ChatError = {
+  code: "network",
+  message: "Koneksi ke server terputus di tengah jawaban, misalnya karena layar terkunci atau jaringan berganti. Coba lagi.",
+}
+
+/** The abort reason when the stream went silent, which a phone's dead connection can do forever. */
+const STALLED = new Error("stalled")
 
 /**
  * An absent model means the server's default. `vision` tells whether it can see images.
@@ -314,6 +342,15 @@ async function requestReply(id: string, { vision, ...options }: ReplyOptions) {
 
   const controller = new AbortController()
   requests.set(id, controller)
+  let lastData = Date.now()
+  const checkStall = () => {
+    if (Date.now() - lastData > STALL_MS) controller.abort(STALLED)
+  }
+  // Timers are paused while a phone sleeps, so the check runs again when the page comes back.
+  let watchdog: ReturnType<typeof setInterval> | undefined
+  const onVisible = () => {
+    if (document.visibilityState === "visible") checkStall()
+  }
   setPhase(id, "thinking")
   updateMessages(id, (messages) => [...messages, reply])
   save()
@@ -333,24 +370,62 @@ async function requestReply(id: string, { vision, ...options }: ReplyOptions) {
       return
     }
 
+    lastData = Date.now()
+    watchdog = setInterval(checkStall, 5_000)
+    document.addEventListener("visibilitychange", onVisible)
     let ended = false
-    for await (const events of readEvents(response.body)) {
+    for await (const events of readEvents(response.body, controller.signal, () => (lastData = Date.now()))) {
       updateReply((message) => events.reduce(applyEvent, message))
       const phase = events.map(phaseAfter).findLast(Boolean)
       if (phase) setPhase(id, phase)
       ended ||= events.some((event) => event.type === "done" || event.type === "error")
     }
     if (!ended) updateReply((message) => ({ ...message, error: NETWORK_ERROR }))
+    else void requestTitle(id, options)
   } catch {
     updateReply((message) =>
-      controller.signal.aborted
-        ? { ...message, finish: "stopped" }
-        : { ...message, error: NETWORK_ERROR }
+      controller.signal.reason === STALLED
+        ? { ...message, error: STALLED_ERROR }
+        : controller.signal.aborted
+          ? { ...message, finish: "stopped" }
+          : { ...message, error: NETWORK_ERROR }
     )
   } finally {
+    clearInterval(watchdog)
+    document.removeEventListener("visibilitychange", onVisible)
     requests.delete(id)
     setPhase(id, null)
     save()
+  }
+}
+
+/**
+ * After the first reply, asks the same model for a short title. The first words of the
+ * message stay the title when that fails.
+ */
+async function requestTitle(id: string, { model, provider }: Omit<ReplyOptions, "vision">) {
+  const conversation = state.conversations.find((item) => item.id === id)
+  if (!conversation || conversation.titled) return
+  const [first, reply, ...rest] = conversation.messages
+  if (rest.length > 0 || first?.role !== "user" || reply?.role !== "assistant" || reply.error) return
+  const message = first.content.trim()
+  if (!message) return
+
+  try {
+    const response = await fetch("/api/title", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: message.slice(0, 2_000), reply: messageText(reply).slice(0, 2_000), model, provider }),
+    })
+    if (!response.ok) return
+    const { title } = (await response.json()) as { title: string | null }
+    if (!title) return
+    setState({
+      conversations: state.conversations.map((item) => (item.id === id ? { ...item, title, titled: true } : item)),
+    })
+    save()
+  } catch {
+    // The first words of the message stay the title.
   }
 }
 

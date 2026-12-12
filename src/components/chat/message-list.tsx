@@ -10,8 +10,10 @@ import type { AgentPhase, AssistantMessage, AssistantPart, Message, ToolPart } f
 import { formatUsage } from "@/lib/usage"
 
 import { AgentOrb } from "./agent-orb"
+import { useCitations } from "./citations"
 import { MessageImages } from "./message-images"
 import { isPageRead, PageReads } from "./page-reads"
+import { ProcessGroup } from "./process-group"
 import { ReasoningBlock } from "./reasoning-block"
 import { ToolActivity } from "./tool-activity"
 import { WorkingStatus } from "./working-status"
@@ -44,6 +46,20 @@ function groupPageReads(parts: AssistantPart[], active: boolean): (AssistantPart
   return groups
 }
 
+type Group = AssistantPart | ToolPart[]
+
+/** Steps in a row, between answer texts, go under one header when there are two or more. */
+function splitSteps(groups: Group[]): ({ steps: Group[]; start: number } | { text: Group; start: number })[] {
+  const segments: ({ steps: Group[]; start: number } | { text: Group; start: number })[] = []
+  groups.forEach((group, index) => {
+    const last = segments.at(-1)
+    if (!Array.isArray(group) && group.type === "text") segments.push({ text: group, start: index })
+    else if (last && "steps" in last) last.steps.push(group)
+    else segments.push({ steps: [group], start: index })
+  })
+  return segments
+}
+
 type AssistantRowProps = {
   message: AssistantMessage
   isLast: boolean
@@ -57,30 +73,45 @@ function AssistantRow({ message, isLast, phase, onRetry }: AssistantRowProps) {
   const note = active || message.error ? null : noteFor(message)
   const canRetry =
     isLast && !active && (message.error ? !PERMANENT_ERRORS.includes(message.error.code) : message.finish !== "stop" || note)
+  const renderLink = useCitations(message)
+
+  const renderGroup = (part: Group, index: number) => {
+    if (Array.isArray(part)) return <PageReads key={index} parts={part} />
+    if (part.type === "tool") return <ToolActivity key={index} part={part} active={active} />
+    const isLastPart = index === groups.length - 1
+    if (part.type === "reasoning") {
+      return <ReasoningBlock key={index} text={part.text} active={active && isLastPart} />
+    }
+    return (
+      <StreamingResponse
+        key={index}
+        text={part.text}
+        status={active && isLastPart ? "streaming" : message.finish === "stopped" ? "stopped" : "done"}
+        // Words per second. The default of 8 falls behind a real model.
+        speed={30}
+        ink="var(--signal)"
+        actions={!active && isLastPart}
+        onRetry={isLast && !canRetry && !message.error ? onRetry : undefined}
+        renderLink={renderLink}
+        className="my-3 text-base/7 first:mt-0 last:mb-0"
+      />
+    )
+  }
 
   return (
     <div className="flex gap-3">
       <AgentOrb size={28} live={isLast} phase={phase} />
       <div className="min-w-0 flex-1 pt-0.5">
-        {groups.map((part, index) => {
-          if (Array.isArray(part)) return <PageReads key={index} parts={part} />
-          if (part.type === "tool") return <ToolActivity key={index} part={part} active={active} />
-          const isLastPart = index === groups.length - 1
-          if (part.type === "reasoning") {
-            return <ReasoningBlock key={index} text={part.text} active={active && isLastPart} />
-          }
+        {splitSteps(groups).map((segment) => {
+          if ("text" in segment) return renderGroup(segment.text, segment.start)
+          const { steps, start } = segment
+          if (steps.length === 1) return renderGroup(steps[0], start)
+          const running = active && start + steps.length === groups.length
           return (
-            <StreamingResponse
-              key={index}
-              text={part.text}
-              status={active && isLastPart ? "streaming" : message.finish === "stopped" ? "stopped" : "done"}
-              // Words per second. The default of 8 falls behind a real model.
-              speed={30}
-              ink="var(--signal)"
-              actions={!active && isLastPart}
-              onRetry={isLast && !canRetry && !message.error ? onRetry : undefined}
-              className="my-3 text-base/7 first:mt-0 last:mb-0"
-            />
+            // Keyed by where the run starts, so it keeps its open state while steps are added.
+            <ProcessGroup key={`g${start}`} steps={steps} running={running}>
+              {steps.map((step, offset) => renderGroup(step, start + offset))}
+            </ProcessGroup>
           )
         })}
         {phase && <WorkingStatus phase={phase} lastPart={message.parts.at(-1)} />}

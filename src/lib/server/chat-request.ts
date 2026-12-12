@@ -39,7 +39,7 @@ export const providerConnectionSchema = z.object({
 })
 
 /** What the user said the model can do. The provider has the last word. */
-const providerTargetSchema = providerConnectionSchema.extend({
+export const providerTargetSchema = providerConnectionSchema.extend({
   vision: z.boolean(),
   thinking: z.boolean(),
   tools: z.boolean(),

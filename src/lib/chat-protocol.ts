@@ -73,7 +73,7 @@ export type ChatEvent =
   | { type: "reasoning"; delta: string }
   | { type: "text"; delta: string }
   | { type: "tool_call"; id: string; name: string; arguments: string }
-  | { type: "tool_result"; id: string; ok: boolean; summary: string }
+  | { type: "tool_result"; id: string; ok: boolean; summary: string; sources?: Source[] }
   /** Running total for the whole turn; replaces any earlier usage event. */
   | { type: "usage"; usage: TokenUsage }
   | { type: "done"; reason: FinishReason }
@@ -100,3 +100,13 @@ export type ProviderTarget = { baseURL: string; apiKey: string; vision: boolean;
 
 /** Body of `POST /api/providers/models`, which takes `{ baseURL, apiKey }`. */
 export type ProviderModelsResponse = { models: string[] }
+
+/**
+ * While a reply runs, the server sends an empty line at least this often. The browser treats
+ * a stream that stays silent for STALL_MS as a dead connection.
+ */
+export const HEARTBEAT_MS = 10_000
+export const STALL_MS = 45_000
+
+/** A page that a tool found or read, which the answer can cite. */
+export type Source = { url: string; title: string }

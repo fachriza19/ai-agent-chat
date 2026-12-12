@@ -1,4 +1,4 @@
-import { MAX_IMAGES, MAX_MESSAGE_CHARS, MAX_MESSAGES, type ChatEvent } from "@/lib/chat-protocol"
+import { HEARTBEAT_MS, MAX_IMAGES, MAX_MESSAGE_CHARS, MAX_MESSAGES, type ChatEvent } from "@/lib/chat-protocol"
 import { runAgent } from "@/lib/server/agent"
 import { chatRequestSchema, imagesIn } from "@/lib/server/chat-request"
 import { findModel, resolveThinking } from "@/lib/server/models"
@@ -60,24 +60,39 @@ export async function POST(request: Request) {
   const encoder = new TextEncoder()
   const encode = (event: ChatEvent) => encoder.encode(`${JSON.stringify(event)}\n`)
 
+  // Tools can run for half a minute without output. An empty line now and then shows the
+  // browser that the reply is still alive, so it can tell a dead connection from a slow tool.
+  let heartbeat: ReturnType<typeof setInterval> | undefined
+  let closed = false
+  const close = (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    closed = true
+    clearInterval(heartbeat)
+    controller.close()
+  }
+
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       if (first.value) controller.enqueue(encode(first.value))
+      heartbeat = setInterval(() => {
+        if (!closed) controller.enqueue(encoder.encode("\n"))
+      }, HEARTBEAT_MS)
     },
     async pull(controller) {
       try {
         const next = await events.next()
-        if (signal.aborted) return
-        if (next.done) controller.close()
+        if (signal.aborted || closed) return
+        if (next.done) close(controller)
         else controller.enqueue(encode(next.value))
       } catch (cause) {
-        if (signal.aborted) return
+        if (signal.aborted || closed) return
         logError("chat", cause, provider?.apiKey)
         controller.enqueue(encode({ type: "error", error: mapError(cause, custom).error }))
-        controller.close()
+        close(controller)
       }
     },
     cancel() {
+      closed = true
+      clearInterval(heartbeat)
       cancelled.abort()
     },
   })

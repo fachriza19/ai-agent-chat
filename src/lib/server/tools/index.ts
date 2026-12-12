@@ -1,13 +1,18 @@
 import type OpenAI from "openai"
 import { z } from "zod"
 
+import type { Source } from "../../chat-protocol.ts"
+
 import { calculate, FUNCTION_NAMES } from "./calculate.ts"
 import { getCurrentTime } from "./current-time.ts"
 import { fetchUrl } from "./fetch-url.ts"
 import { configuredSearchProviders, webSearch } from "./web-search.ts"
 
-/** `content` goes to the model, `summary` is the short version shown in the UI. */
-export type ToolResult = { ok: boolean; content: string; summary: string }
+/**
+ * `content` goes to the model, `summary` is the short version shown in the UI. `sources` are
+ * the pages it found or read, so the UI can show the ones the answer cites.
+ */
+export type ToolResult = { ok: boolean; content: string; summary: string; sources?: Source[] }
 
 /** A failure whose `hint` goes to the model only, after the message that the UI shows. */
 class ToolError extends Error {
@@ -102,7 +107,10 @@ const tools = [
         throw new ToolError(error instanceof Error ? error.message : "Halaman gagal dibaca", READ_FAILED_HINT)
       }
       const excerpt = page.text.slice(0, 200).replace(/\s+/g, " ")
+      // The model cites the URL it asked for, which may differ from the one after redirects.
+      const urls = [...new Set([url, page.url])]
       return {
+        sources: urls.map((item) => ({ url: item, title: page.title })),
         content: JSON.stringify(page),
         // The UI reads the first line as the title, so it stays even when empty.
         summary: `${page.title}\n${excerpt && `${excerpt}…`}`.trimEnd(),
@@ -163,6 +171,7 @@ if (configuredSearchProviders().length > 0) {
           (result, index) => `${index + 1}. ${result.title} (${URL.parse(result.url)?.hostname ?? result.url})`
         )
         return {
+          sources: outcome.results.map(({ url, title }) => ({ url, title })),
           content: JSON.stringify(outcome),
           summary: [`${outcome.provider} · ${outcome.results.length} hasil`, ...lines].join("\n"),
         }

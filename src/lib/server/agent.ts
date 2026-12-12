@@ -145,7 +145,13 @@ export async function* runAgent(options: {
     for (const [index, result] of results.entries()) {
       const { id } = calls[index]
       messages.push({ role: "tool", tool_call_id: id, content: result.content })
-      yield { type: "tool_result", id, ok: result.ok, summary: result.summary }
+      yield {
+        type: "tool_result",
+        id,
+        ok: result.ok,
+        summary: result.summary,
+        ...(result.sources?.length && { sources: result.sources }),
+      }
     }
   }
 
