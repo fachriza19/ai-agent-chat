@@ -12,6 +12,8 @@ function statusFor(phase: AgentPhase, part: AssistantPart | undefined, thinkingL
   if (phase === "streaming") return { state: "writing", label: "Menulis" }
   if (part?.type !== "tool" || part.result) return { state: "thinking", label: thinkingLabel }
   switch (part.name) {
+    case "web_search":
+      return { state: "researching", label: "Mencari di web" }
     case "fetch_url":
       return { state: "researching", label: "Membaca halaman" }
     case "calculate":

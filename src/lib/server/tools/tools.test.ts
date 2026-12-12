@@ -3,7 +3,12 @@ import { test } from "node:test"
 
 import { calculate } from "./calculate.ts"
 import { getCurrentTime } from "./current-time.ts"
-import { fetchUrl, isPublicAddress, parsePublicUrl } from "./fetch-url.ts"
+import { configuredExtractors, errorReason, exa, firecrawl, tavily, type Extractor } from "./extract-api.ts"
+import { extractArticle } from "./extract-article.ts"
+import {
+  fetchUrl, isPublicAddress, looksBlocked, MIN_PAGE_CHARS, PageReadError, parsePublicUrl,
+  type FetchedPage,
+} from "./fetch-url.ts"
 import { htmlToText } from "./html-to-text.ts"
 import { runTool, toolDefinitions } from "./index.ts"
 
@@ -106,4 +111,164 @@ test("runTool: reports failures instead of throwing", async () => {
 test("tool schemas: defaulted parameters stay optional", () => {
   const time = toolDefinitions.find((tool) => tool.function.name === "get_current_time")
   assert.equal(time?.function.parameters?.required, undefined)
+})
+
+const paragraph = `<p>${"Isi artikel yang cukup panjang, dengan koma, dan titik. ".repeat(8)}</p>`
+const articleHtml = `<!doctype html><html><head><title>Judul Berita</title></head><body>
+  <nav><a href="/">Beranda</a><a href="/menu">Menu</a></nav><script>var iklan = 1</script>
+  <div class="ads">Iklan sponsor</div><article><h1>Judul</h1>${paragraph}${paragraph}</article>
+  <footer>Kaki halaman</footer></body></html>`
+
+test("extractArticle: keeps the article and drops menus, scripts and ads", () => {
+  const page = extractArticle(articleHtml)
+  assert.equal(page.title, "Judul Berita")
+  assert.match(page.text, /^Isi artikel/)
+  assert.ok(page.text.includes("\n\n"), "paragraph breaks survive")
+  for (const junk of ["Beranda", "iklan", "Iklan sponsor", "Kaki halaman"]) {
+    assert.ok(!page.text.includes(junk), junk)
+  }
+})
+
+test("extractArticle: falls back to the page text when there is no article", () => {
+  const page = extractArticle("<title>Daftar</title><ul><li>Satu</li><li>Dua</li></ul>")
+  assert.equal(page.title, "Daftar")
+  assert.equal(page.text, "Satu\n\nDua")
+})
+
+test("extractArticle: stays fast on hostile input", () => {
+  for (const unit of ["<div>", "<div><p>a", "<p>a", "<a href=x>b</a>", "<table><tr><td>"]) {
+    const started = performance.now()
+    extractArticle(unit.repeat(Math.floor(2_000_000 / unit.length)))
+    assert.ok(performance.now() - started < 3_000, unit)
+  }
+  // Just under the tag cap, so it reaches the DOM parser and the depth check.
+  for (const html of ["<div>".repeat(39_000) + paragraph, "<section><div>".repeat(19_500)]) {
+    const started = performance.now()
+    extractArticle(html)
+    assert.ok(performance.now() - started < 3_000, html.slice(0, 20))
+  }
+})
+
+test("looksBlocked: spots bot checks and JavaScript shells only", () => {
+  assert.ok(looksBlocked("Just a moment...", ""))
+  assert.ok(looksBlocked("Attention Required! | Cloudflare", "x".repeat(5_000)))
+  assert.ok(looksBlocked("", "You need to enable JavaScript to run this app."))
+  assert.ok(!looksBlocked("Berita", "Cara enable JavaScript di Chrome. " + "x".repeat(3_000)))
+  assert.ok(!looksBlocked("Berita hari ini", "Isi berita."))
+})
+
+const page = (text: string, via = "langsung"): FetchedPage => ({
+  url: "https://example.com/", title: "Judul", text, truncated: false, via,
+})
+const extractor = (name: string, result: string | Error): Extractor => ({
+  name,
+  extract: async () => {
+    if (result instanceof Error) throw result
+    return { title: "Judul", text: result }
+  },
+})
+const long = "a".repeat(MIN_PAGE_CHARS)
+
+test("fetchUrl: returns a good direct read without calling an extraction API", async () => {
+  const result = await fetchUrl("https://example.com/", undefined, {
+    direct: async () => ({ page: page(long), html: true }),
+    extractors: [extractor("Firecrawl", new Error("tidak boleh dipanggil"))],
+  })
+  assert.equal(result.via, "langsung")
+})
+
+test("fetchUrl: falls back in order when the direct read is blocked", async () => {
+  const result = await fetchUrl("https://example.com/", undefined, {
+    direct: async () => { throw new PageReadError("Situs menolak akses (HTTP 403)", true) },
+    extractors: [extractor("Firecrawl", new Error("HTTP 402")), extractor("Tavily", long)],
+  })
+  assert.equal(result.via, "Tavily")
+  assert.equal(result.text, long)
+})
+
+test("fetchUrl: a thin page is retried, then returned with a note", async () => {
+  const thin = { direct: async () => ({ page: page("Memuat…"), html: true }) }
+  const better = await fetchUrl("https://example.com/", undefined, {
+    ...thin, extractors: [extractor("Tavily", long)],
+  })
+  assert.equal(better.via, "Tavily")
+
+  const kept = await fetchUrl("https://example.com/", undefined, { ...thin, extractors: [] })
+  assert.equal(kept.text, "Memuat…")
+  assert.match(kept.note ?? "", /tidak lengkap/)
+
+  // Plain text and JSON are allowed to be short.
+  const json = await fetchUrl("https://example.com/", undefined, {
+    direct: async () => ({ page: page("{}"), html: false }), extractors: [],
+  })
+  assert.equal(json.note, undefined)
+})
+
+test("fetchUrl: gives a clear reason when every read fails", async () => {
+  await assert.rejects(
+    fetchUrl("https://example.com/", undefined, {
+      direct: async () => { throw new PageReadError("Situs menolak akses (HTTP 403)", true) },
+      extractors: [extractor("Tavily", "Just a moment... Enable JavaScript and cookies")],
+    }),
+    (error: Error) => error instanceof PageReadError && /HTTP 403.*Tavily hanya mendapat/.test(error.message)
+  )
+  // Not worth a retry: a missing page or an image stays missing.
+  let called = false
+  await assert.rejects(
+    fetchUrl("https://example.com/", undefined, {
+      direct: async () => { throw new PageReadError("Halaman tidak ditemukan (HTTP 404)", false) },
+      extractors: [{ name: "Tavily", extract: async () => { called = true; return { title: "", text: long } } }],
+    }),
+    /404/
+  )
+  assert.equal(called, false)
+})
+
+const respond = (body: unknown, status = 200): typeof fetch =>
+  async () => new Response(JSON.stringify(body), { status })
+
+test("extraction APIs: parse results and report failures", async () => {
+  const fire = await firecrawl("k", respond({
+    success: true,
+    data: { markdown: "# Judul\n\n![logo](x.png)Isi", metadata: { title: "Judul", statusCode: 200 } },
+  })).extract("https://example.com/", signal)
+  assert.deepEqual(fire, { title: "Judul", text: "# Judul\n\nIsi" })
+  await assert.rejects(
+    firecrawl("k", respond({ success: true, data: { markdown: "", metadata: { statusCode: 403 } } }))
+      .extract("https://example.com/", signal),
+    /HTTP 403/
+  )
+  await assert.rejects(firecrawl("k", respond({}, 401)).extract("https://example.com/", signal), /HTTP 401/)
+
+  const tav = await tavily("k", respond({ results: [{ raw_content: "## Berita\nIsi" }], failed_results: [] }))
+    .extract("https://example.com/", signal)
+  assert.deepEqual(tav, { title: "Berita", text: "## Berita\nIsi" })
+  await assert.rejects(
+    tavily("k", respond({ results: [], failed_results: [{ error: "timeout" }] })).extract("https://example.com/", signal),
+    /timeout/
+  )
+  const ex = await exa("k", respond({ results: [{ title: "Judul", text: "Isi [tautan](https://x.y/z)" }], statuses: [{ status: "success" }] }))
+    .extract("https://example.com/", signal)
+  assert.deepEqual(ex, { title: "Judul", text: "Isi tautan" })
+  await assert.rejects(
+    exa("k", respond({ results: [], statuses: [{ status: "error", error: { tag: "SOURCE_NOT_AVAILABLE", httpStatusCode: 403 } }] }))
+      .extract("https://example.com/", signal),
+    /SOURCE_NOT_AVAILABLE, HTTP 403/
+  )
+  await assert.rejects(
+    tavily("k", respond({ detail: { error: "All URLs failed validation." } }, 400)).extract("https://example.com/", signal),
+    /HTTP 400: All URLs failed validation/
+  )
+  assert.equal(errorReason({ detail: [{ msg: 1 }, { message: "x".repeat(300) }] }).length, 160)
+  assert.deepEqual(
+    configuredExtractors({ EXA_API_KEY: "e", TAVILY_API_KEY: "t", FIRECRAWL_API_KEY: "f" }).map((e) => e.name),
+    ["Firecrawl", "Tavily", "Exa"]
+  )
+})
+
+test("runTool: a failed read tells the model to try another source", async () => {
+  const result = await runTool("fetch_url", '{"url":"http://127.0.0.1:1/"}', signal)
+  assert.equal(result.ok, false)
+  assert.match(result.content, /Jangan menebak.*sumber lain/)
+  assert.doesNotMatch(result.summary, /Jangan menebak/)
 })

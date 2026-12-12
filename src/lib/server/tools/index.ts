@@ -4,9 +4,27 @@ import { z } from "zod"
 import { calculate, FUNCTION_NAMES } from "./calculate.ts"
 import { getCurrentTime } from "./current-time.ts"
 import { fetchUrl } from "./fetch-url.ts"
+import { configuredSearchProviders, webSearch } from "./web-search.ts"
 
 /** `content` goes to the model, `summary` is the short version shown in the UI. */
 export type ToolResult = { ok: boolean; content: string; summary: string }
+
+/** A failure whose `hint` goes to the model only, after the message that the UI shows. */
+class ToolError extends Error {
+  readonly hint: string
+  constructor(message: string, hint: string) {
+    super(message)
+    this.hint = hint
+  }
+}
+
+const READ_FAILED_HINT =
+  "Gagal membaca URL ini. Jangan menebak atau mengarang isi halamannya. " +
+  "Coba URL atau sumber lain, atau sampaikan ke pengguna bahwa halaman ini tidak bisa dibaca."
+
+const SEARCH_FAILED_HINT =
+  "Pencarian web gagal. Jangan mengarang hasilnya. Jika kamu tahu URL yang relevan, baca dengan " +
+  "fetch_url; jika tidak, sampaikan ke pengguna bahwa pencarian sedang tidak tersedia."
 
 type Tool = {
   definition: OpenAI.Chat.Completions.ChatCompletionFunctionTool
@@ -68,21 +86,90 @@ const tools = [
   defineTool({
     name: "fetch_url",
     description:
-      "Fetch a public web page over HTTP GET and return its title and the first ~8,000 " +
-      "characters of readable text.",
+      "Read a public web page and return its title and the first ~8,000 characters of its " +
+      "main article text, without menus or ads. Fails with a reason on PDFs that cannot be " +
+      "extracted, images, block pages, and pages that need JavaScript; then try another source. " +
+      "If the result has a note, the text may be incomplete.",
     parameters: z.object({
       url: z.string().describe("Absolute http or https URL"),
     }),
     run: async ({ url }, signal) => {
-      const page = await fetchUrl(url, signal)
+      let page
+      try {
+        page = await fetchUrl(url, signal)
+      } catch (error) {
+        if (signal.aborted) throw error
+        throw new ToolError(error instanceof Error ? error.message : "Halaman gagal dibaca", READ_FAILED_HINT)
+      }
       const excerpt = page.text.slice(0, 200).replace(/\s+/g, " ")
       return {
         content: JSON.stringify(page),
-        summary: [page.title, excerpt && `${excerpt}…`].filter(Boolean).join("\n"),
+        // The UI reads the first line as the title, so it stays even when empty.
+        summary: `${page.title}\n${excerpt && `${excerpt}…`}`.trimEnd(),
       }
     },
   }),
 ]
+
+// Offered to the model only when the server has a key, so it never picks a tool that cannot run.
+if (configuredSearchProviders().length > 0) {
+  tools.push(
+    defineTool({
+      name: "web_search",
+      description:
+        "Search the web for current or specific information and return up to 10 results with " +
+        "title, URL, publish date when known, and the passages that match the query. Use it " +
+        "instead of guessing URLs, then read the most useful pages with fetch_url when the " +
+        "passages are not enough. Write the query like a search engine query, in the language " +
+        "of the sources you want.",
+      parameters: z.object({
+        query: z.string().min(1).max(400).describe("For example: harga BBM Pertamina Desember 2026"),
+        mode: z
+          .enum(["general", "news", "research"])
+          .default("general")
+          .describe(
+            "news for recent events and headlines, research for technical, scientific or in-depth " +
+            "topics (papers, documentation, comparisons), general for everything else"
+          ),
+        recency: z
+          .enum(["day", "week", "month", "year"])
+          .optional()
+          .describe("Only results published within this period. Leave out when age does not matter"),
+        max_results: z.number().int().min(1).max(10).default(5),
+        domains: z
+          .array(
+            z
+              .string()
+              .trim()
+              .toLowerCase()
+              .regex(/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/, "Isi nama domain saja, misalnya bi.go.id")
+          )
+          .max(10)
+          .optional()
+          .describe(
+            "Only search these sites, e.g. [\"bi.go.id\"]. Use this instead of the site: operator, " +
+            "and only when the user names a site or an official source is clearly needed"
+          ),
+      }),
+      run: async ({ query, mode, recency, max_results, domains }, signal) => {
+        let outcome
+        try {
+          outcome = await webSearch({ query, mode, recency, maxResults: max_results, domains }, signal)
+        } catch (error) {
+          if (signal.aborted) throw error
+          throw new ToolError(error instanceof Error ? error.message : "Pencarian gagal", SEARCH_FAILED_HINT)
+        }
+        const lines = outcome.results.map(
+          (result, index) => `${index + 1}. ${result.title} (${URL.parse(result.url)?.hostname ?? result.url})`
+        )
+        return {
+          content: JSON.stringify(outcome),
+          summary: [`${outcome.provider} · ${outcome.results.length} hasil`, ...lines].join("\n"),
+        }
+      },
+    })
+  )
+}
 
 const toolsByName = new Map(tools.map((tool) => [tool.definition.function.name, tool]))
 
@@ -94,9 +181,9 @@ export async function runTool(
   rawArguments: string,
   signal: AbortSignal
 ): Promise<ToolResult> {
-  const fail = (message: string): ToolResult => ({
+  const fail = (message: string, hint?: string): ToolResult => ({
     ok: false,
-    content: `Error: ${message}`,
+    content: hint ? `Error: ${message}. ${hint}` : `Error: ${message}`,
     summary: message,
   })
 
@@ -114,6 +201,7 @@ export async function runTool(
     return { ok: true, ...(await tool.run(args, signal)) }
   } catch (error) {
     if (error instanceof z.ZodError) return fail(`Argumen tidak valid: ${z.prettifyError(error)}`)
+    if (error instanceof ToolError) return fail(error.message, error.hint)
     return fail(error instanceof Error ? error.message : "Alat gagal dijalankan")
   }
 }

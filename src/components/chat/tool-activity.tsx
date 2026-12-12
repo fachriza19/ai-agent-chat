@@ -5,6 +5,7 @@ import {
   ChevronDownIcon,
   ClockIcon,
   GlobeIcon,
+  SearchIcon,
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react"
@@ -17,6 +18,7 @@ const ICONS: Record<string, LucideIcon> = {
   get_current_time: ClockIcon,
   calculate: CalculatorIcon,
   fetch_url: GlobeIcon,
+  web_search: SearchIcon,
 }
 
 function formatArguments(raw: string): string {

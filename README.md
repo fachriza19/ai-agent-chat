@@ -89,7 +89,8 @@ Alat ada di `src/lib/server/tools`. Untuk menambah alat, tambahkan satu `defineT
 | --- | --- |
 | `get_current_time` | Waktu saat ini, bawaan `Asia/Jakarta` |
 | `calculate` | Ekspresi matematika lewat parser sendiri, tanpa `eval` |
-| `fetch_url` | Judul dan sekitar 8.000 karakter pertama dari halaman publik |
+| `fetch_url` | Judul dan sekitar 8.000 karakter pertama dari isi artikel sebuah halaman publik |
+| `web_search` | Pencarian web lewat Tavily dan Exa. Hanya aktif jika `TAVILY_API_KEY` atau `EXA_API_KEY` diisi |
 
 ## Batasan
 
@@ -102,7 +103,14 @@ Alat ada di `src/lib/server/tools`. Untuk menambah alat, tambahkan satu `defineT
 - Rate limit 20 permintaan per menit per IP, gabungan chat dan scan struk, disimpan di memori satu proses. Jika aplikasi dibuka ke internet, letakkan di belakang proxy yang mengisi `X-Forwarded-For`, karena tanpa proxy header itu bisa dipalsukan.
 - API key penyedia tambahan ada di `localStorage`, jadi bisa dibaca skrip apa pun yang berjalan di origin ini. Jangan menambahkannya di komputer bersama.
 - Server publik dengan penyedia tambahan meneruskan permintaan ke API mana pun yang diisi pengguna. Rate limit di atas tetap berlaku, tetapi biaya API itu ditanggung pemilik key-nya.
-- `fetch_url` menolak alamat lokal dan internal, termasuk lewat DNS dan redirect. Halaman yang isinya baru muncul setelah JavaScript berjalan bisa terbaca kosong.
+- `fetch_url` menolak alamat lokal dan internal, termasuk lewat DNS dan redirect.
+- `fetch_url` mengirim header seperti Chrome dan mengambil isi artikel saja dengan `@mozilla/readability` di atas `linkedom`, tanpa menu, skrip, dan iklan. Batasnya 8 detik dan 2 MB per halaman.
+- Halaman yang berupa pemeriksaan bot (misalnya "Just a moment…" dari Cloudflare), HTTP 401/403/429/5xx, PDF, atau HTML dengan teks kurang dari 500 karakter dianggap belum terbaca. Jika `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, atau `EXA_API_KEY` diisi, server mencoba lagi lewat API itu, berurutan Firecrawl, Tavily, lalu Exa, dan berhenti di yang pertama berhasil. Layanan itu membuka halaman dari jaringan mereka sendiri, jadi URL halaman ikut terkirim ke sana. Tiap API dibatasi 12 detik.
+- Tanpa key tersebut, atau jika API juga gagal, model menerima pesan bahwa URL gagal dibaca dan diminta mencoba sumber lain, bukan menebak isinya. Halaman HTML yang tetap pendek dikembalikan dengan catatan bahwa isinya mungkin tidak lengkap.
+- Gambar, video, audio, dan file lain yang bukan teks tidak dibaca. Halaman yang bersarang sangat dalam atau berisi lebih dari 40.000 tag dibaca sebagai teks biasa tanpa Readability, agar server tidak tertahan.
+- `web_search` punya tiga mode yang dipilih model: `news` untuk berita terbaru, `research` untuk topik teknis atau mendalam, dan `general` untuk lainnya. Tavily dipakai lebih dulu untuk `general` dan `news`, Exa lebih dulu untuk `research`. Jika yang pertama gagal, kuotanya habis (Tavily HTTP 432/433, Exa HTTP 402), dibatasi (HTTP 429), tidak menjawab dalam 12 detik, atau tidak menemukan apa pun, server mencoba yang lain. Cukup isi salah satu key, tapi tanpa yang kedua tidak ada fallback.
+- Model bisa membatasi pencarian ke situs tertentu lewat `domains` (misalnya `bi.go.id`), yang dikirim sebagai `include_domains` ke Tavily dan `includeDomains` ke Exa. Di mode `news`, Exa memakai `category: news` dan membaca ulang halaman yang salinan cache-nya lebih tua dari 24 jam (`maxAgeHours: 24`).
+- Query pencarian terkirim ke Tavily atau Exa. Tiap hasil dipotong sampai 1.200 karakter, dan model diminta membaca halamannya dengan `fetch_url` bila potongan itu belum cukup. Tavily memakai `search_depth: basic` (1 credit per pencarian). `TAVILY_API_KEY` dipakai bersama oleh `web_search` dan fallback `fetch_url`, jadi kuotanya juga dibagi.
 
 ## Hasil uji `thinking`
 
