@@ -7,6 +7,7 @@ import { addUsage } from "../usage.ts"
 import type { ProviderConnection } from "./provider.ts"
 import { streamChat, toTokenUsage } from "./router.ts"
 import { buildSystemPrompt } from "./system-prompt.ts"
+import { createToolMarkupFilter } from "./tool-markup.ts"
 import { runTool, toolDefinitions } from "./tools/index.ts"
 
 const canSearch = toolDefinitions.some((tool) => tool.function.name === "web_search")
@@ -19,6 +20,20 @@ const MAX_TOKENS_THINKING = 16_384
 type Message = OpenAI.Chat.Completions.ChatCompletionMessageParam
 type AssistantMessage = OpenAI.Chat.Completions.ChatCompletionAssistantMessageParam
 type PendingToolCall = { id: string; name: string; arguments: string }
+
+/**
+ * Sent on the last step. `tool_choice: "none"` alone is not enough: DeepSeek then writes the
+ * tool call it still wants as text. Tested on deepseek-flash with the real system prompt after
+ * four failed reads: 4 of 4 replies were markup with no message or with it as a system
+ * message, and 4 of 4 were answers with it as a user message. Leaving the tools out is worse.
+ */
+const LAST_STEP_MESSAGE: Message = {
+  role: "user",
+  content:
+    "Batas pemakaian alat untuk pertanyaan ini sudah tercapai, jadi alat tidak bisa dipanggil lagi. " +
+    "Jawab pengguna sekarang hanya dengan informasi dari hasil alat yang sudah ada. Sebutkan dengan " +
+    "jujur bagian yang belum terkonfirmasi atau halaman yang gagal dibaca.",
+}
 
 // A gateway extension that is not part of the OpenAI types.
 type GatewayDelta = OpenAI.Chat.Completions.ChatCompletionChunk.Choice.Delta & {
@@ -65,17 +80,18 @@ export async function* runAgent(options: {
   let usage: TokenUsage | undefined
 
   for (let step = 1; step <= MAX_STEPS; step++) {
+    const last = step === MAX_STEPS
     const stream = await streamChat(
       {
         model,
-        messages,
+        messages: last && useTools ? [...messages, LAST_STEP_MESSAGE] : messages,
         thinking,
         // Other providers keep their own limit: OpenAI's reasoning models reject max_tokens.
         ...(!provider && { max_tokens: thinking && thinking !== "off" ? MAX_TOKENS_THINKING : MAX_TOKENS }),
         ...(useTools && {
           tools: toolDefinitions,
           // On the last step the model has to answer with what it already has.
-          ...(step === MAX_STEPS && { tool_choice: "none" as const }),
+          ...(last && { tool_choice: "none" as const }),
         }),
       },
       signal,
@@ -88,6 +104,7 @@ export async function* runAgent(options: {
     let finishReason: string | null = null
     let stepUsage: OpenAI.CompletionUsage | null = null
     const toolCalls: PendingToolCall[] = []
+    const markup = createToolMarkupFilter()
 
     for await (const chunk of stream) {
       if (chunk.usage) stepUsage = chunk.usage
@@ -100,9 +117,10 @@ export async function* runAgent(options: {
         reasoning += delta.reasoning_content
         yield { type: "reasoning", delta: delta.reasoning_content }
       }
-      if (delta.content) {
-        text += delta.content
-        yield { type: "text", delta: delta.content }
+      const visible = delta.content ? markup.push(delta.content) : ""
+      if (visible) {
+        text += visible
+        yield { type: "text", delta: visible }
       }
       for (const part of delta.tool_calls ?? []) {
         const call = (toolCalls[part.index] ??= { id: "", name: "", arguments: "" })
@@ -113,6 +131,11 @@ export async function* runAgent(options: {
     }
     // The SDK ends the iterator quietly on abort instead of throwing.
     signal.throwIfAborted()
+    const rest = markup.end()
+    if (rest) {
+      text += rest
+      yield { type: "text", delta: rest }
+    }
 
     if (stepUsage) {
       usage = addUsage(usage, toTokenUsage(stepUsage))
@@ -121,10 +144,13 @@ export async function* runAgent(options: {
 
     const calls = toolCalls.filter(Boolean)
     if (calls.length === 0) {
-      yield { type: "done", reason: finishReason === "length" ? "length" : "stop" }
+      if (markup.found) console.warn(`[agent] dropped tool-call markup from the text on step ${step}`)
+      // On the last step, markup means the model still wanted a tool it was not allowed to call.
+      const reason = finishReason === "length" ? "length" : last && markup.found ? "max_steps" : "stop"
+      yield { type: "done", reason }
       return
     }
-    if (step === MAX_STEPS) break
+    if (last) break
 
     const reply: AssistantMessage = {
       role: "assistant",
