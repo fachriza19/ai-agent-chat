@@ -6,6 +6,7 @@ import type { Source } from "../../chat-protocol.ts"
 import { calculate, FUNCTION_NAMES } from "./calculate.ts"
 import { getCurrentTime } from "./current-time.ts"
 import { fetchUrl } from "./fetch-url.ts"
+import { searchImages } from "./image-search.ts"
 import { configuredSearchProviders, webSearch } from "./web-search.ts"
 
 /**
@@ -30,6 +31,10 @@ const READ_FAILED_HINT =
 const SEARCH_FAILED_HINT =
   "Pencarian web gagal. Jangan mengarang hasilnya. Jika kamu tahu URL yang relevan, baca dengan " +
   "fetch_url; jika tidak, sampaikan ke pengguna bahwa pencarian sedang tidak tersedia."
+
+const IMAGES_FAILED_HINT =
+  "Pencarian gambar gagal. Jangan mengarang gambarnya. Sampaikan ke pengguna bahwa pencarian " +
+  "gambar sedang tidak tersedia, atau jawab dengan teks saja."
 
 type Tool = {
   definition: OpenAI.Chat.Completions.ChatCompletionFunctionTool
@@ -60,6 +65,42 @@ function defineTool<Schema extends z.ZodType>(options: {
 }
 
 const tools = [
+  defineTool({
+    name: "image_search",
+    description:
+      "Find freely licensed pictures, e.g. when the user asks to see one. Returns up to 4 " +
+      "images, each with a ready markdown line, a link to its source page, the artist and the " +
+      "license. Show an image by copying its markdown line into the answer, followed by the " +
+      "attribution as plain text linking the source page. Never write an image link yourself: " +
+      "only the /api/image links from this tool render.",
+    parameters: z.object({
+      query: z.string().min(1).max(300).describe("Kata kunci gambar, misalnya: burung garuda"),
+    }),
+    run: async ({ query }, signal) => {
+      let hits
+      try {
+        hits = await searchImages(query, signal)
+      } catch (error) {
+        if (signal.aborted) throw error
+        throw new ToolError(error instanceof Error ? error.message : "Pencarian gambar gagal", IMAGES_FAILED_HINT)
+      }
+      if (hits.length === 0) {
+        throw new ToolError("Tidak ada gambar yang cocok", "Coba kata kunci lain, atau jawab dengan teks saja.")
+      }
+      const images = hits.map((hit) => ({
+        markdown: `![${hit.alt}](/api/image?id=${hit.id})`,
+        title: hit.title,
+        page_url: hit.page,
+        artist: hit.artist,
+        license: hit.license,
+      }))
+      return {
+        sources: hits.map(({ page, title }) => ({ url: page, title })),
+        content: JSON.stringify({ images }),
+        summary: [`${hits.length} gambar`, ...hits.map((hit) => hit.title)].join("\n"),
+      }
+    },
+  }),
   defineTool({
     name: "get_current_time",
     description: "Get the current date and time in a timezone.",

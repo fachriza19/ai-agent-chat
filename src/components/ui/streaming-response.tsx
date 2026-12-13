@@ -54,12 +54,16 @@ type Inline =
     | { type: 'em'; children: Inline[] }
     | { type: 'del'; children: Inline[] }
     | { type: 'code'; text: string }
+    | { type: 'image'; src: string; alt: string }
     | { type: 'link'; href?: string; children: Inline[] }
 
 const SAFE_HREF = /^(https?:|mailto:|\/|#)/i
+// Only same-origin image links from the image_search tool render; every other image stays alt text,
+// so a page read by a tool cannot use one to leak the conversation.
+const SAFE_IMAGE = /^\/api\/image\?id=[0-9a-f-]{36}$/i
 const ESCAPE = /[!-/:-@[-`{-~]/
 // sticky, so each can be tried at the current position without copying the rest of the text
-const IMAGE = /!\[([^\]]*)\]\([^)]*\)/y
+const IMAGE = /!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/y
 const LINE_BREAK = /<br\s*\/?>/iy
 const BARE_URL = /https?:\/\/[^\s<>`*|]*[^\s<>`*|.,:;!?'"()[\]]\/?/y
 
@@ -108,11 +112,15 @@ function parseInline(src: string, final: boolean): Inline[] {
             continue
         }
         if (c === '!' && next === '[') {
-            // never load remote images: a page read by a tool could use one to leak the conversation
             const image = matchAt(IMAGE, src, i)
             if (image) {
-                text += image[1]
                 i += image[0].length
+                if (SAFE_IMAGE.test(image[2])) {
+                    flush()
+                    out.push({ type: 'image', src: image[2], alt: image[1] })
+                } else {
+                    text += image[1]
+                }
                 continue
             }
         }
@@ -248,7 +256,9 @@ export type RenderLink = (link: { href: string; text: string }) => React.ReactNo
 type Ctx = { i: number; from: number; ink?: string; caret: React.ReactNode; renderLink?: RenderLink }
 
 function plainText(nodes: Inline[]): string {
-    return nodes.map((node) => (node.type === 'text' || node.type === 'code' ? node.text : plainText(node.children))).join('')
+    return nodes
+        .map((node) => (node.type === 'text' || node.type === 'code' ? node.text : node.type === 'image' ? node.alt : plainText(node.children)))
+        .join('')
 }
 
 function renderInline(nodes: Inline[], ctx: Ctx): React.ReactNode[] {
@@ -269,6 +279,19 @@ function renderInline(nodes: Inline[], ctx: Ctx): React.ReactNode[] {
                     </Word>
                 )
             })
+        }
+        if (node.type === 'image') {
+            ctx.i += 1
+            return [
+                <img
+                    key={`img${key}`}
+                    src={node.src}
+                    alt={node.alt}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="my-2 max-h-96 rounded-xl border border-border bg-muted"
+                />,
+            ]
         }
         if (node.type === 'code') {
             ctx.i += 1
