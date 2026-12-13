@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   if (!image) return new Response(null, { status: 404 })
 
   // sandbox keeps the bytes inert even if they were not really an image.
-  return new Response(new Blob(image.bytes, { type: image.type }), {
+  return new Response(image.bytes, {
     headers: {
       "Content-Type": image.type,
       "Cache-Control": "private, max-age=3600",

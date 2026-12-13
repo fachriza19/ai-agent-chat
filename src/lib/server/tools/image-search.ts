@@ -126,7 +126,7 @@ export async function imageBytes(id: string, signal: AbortSignal, fetcher: typeo
   if (!response.ok || !type.startsWith("image/")) return null
   const reader = response.body?.getReader()
   if (!reader) return null
-  const bytes: Uint8Array[] = []
+  const parts: Uint8Array[] = []
   let total = 0
   for (;;) {
     const { done, value } = await reader.read()
@@ -136,7 +136,14 @@ export async function imageBytes(id: string, signal: AbortSignal, fetcher: typeo
       void reader.cancel().catch(() => {})
       return null
     }
-    bytes.push(value)
+    parts.push(value)
+  }
+  // Copied into one plain ArrayBuffer, so the body is a plain Uint8Array for the Response.
+  const bytes = new Uint8Array(total)
+  let at = 0
+  for (const part of parts) {
+    bytes.set(part, at)
+    at += part.byteLength
   }
   return { bytes, type }
 }
