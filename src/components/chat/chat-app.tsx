@@ -1,8 +1,8 @@
 "use client"
 
-import { MenuIcon, PlusIcon, ServerCogIcon, SmartphoneIcon } from "lucide-react"
+import { MenuIcon, PlusIcon, ServerCogIcon, SmartphoneIcon, UserRoundPenIcon } from "lucide-react"
 import Link from "next/link"
-import { type ReactNode, useCallback, useRef, useState } from "react"
+import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
@@ -10,6 +10,8 @@ import { conversationUsage, deleteConversation, retryReply, sendMessage, stopRep
 import type { PreparedImage } from "@/lib/image"
 import { useInstall } from "@/lib/install"
 import { useModels } from "@/lib/models"
+import { requestPersonalization } from "@/lib/personalization"
+import { usePersonalization } from "@/lib/personalization-store"
 import { useSystemThemeSync } from "@/lib/theme"
 import { useThinking } from "@/lib/thinking"
 import { formatUsage, formatUsageShort } from "@/lib/usage"
@@ -76,6 +78,8 @@ export function ChatApp() {
   useSystemThemeSync()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [thinking, setThinking] = useThinking(model?.id)
+  const { settings: personalizationSettings } = usePersonalization()
+  const personalization = useMemo(() => requestPersonalization(personalizationSettings), [personalizationSettings])
   const receipt = useReceiptScan()
   const [sheetOpen, setSheetOpen] = useState(false)
   const install = useInstall()
@@ -90,10 +94,10 @@ export function ChatApp() {
   // Until the models have loaded, the server decides and reports what is not possible.
   const vision = model?.supportsVision ?? true
   const send = (content: string, images: PreparedImage[] = []) =>
-    setActiveId(sendMessage(activeId, content, images, { thinking, ...target, vision }))
+    setActiveId(sendMessage(activeId, content, images, { thinking, ...target, vision, personalization }))
   const retry = useCallback(() => {
-    if (activeId) retryReply(activeId, { thinking, ...target, vision })
-  }, [activeId, thinking, target, vision])
+    if (activeId) retryReply(activeId, { thinking, ...target, vision, personalization })
+  }, [activeId, thinking, target, vision, personalization])
   // Receipts are read by Aria Router only. With a model of the user's own, its default does it.
   const receiptModel = target.provider ? undefined : model?.id
 
@@ -135,6 +139,12 @@ export function ChatApp() {
             Pasang aplikasi
           </Button>
         )}
+        <Button asChild variant="ghost" className="w-full justify-start text-muted-foreground hover:text-foreground">
+          <Link href="/personalization">
+            <UserRoundPenIcon />
+            Personalisasi
+          </Link>
+        </Button>
         <Button asChild variant="ghost" className="w-full justify-start text-muted-foreground hover:text-foreground">
           <Link href="/providers">
             <ServerCogIcon />

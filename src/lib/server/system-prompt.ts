@@ -1,3 +1,5 @@
+import type { Personalization } from "../chat-protocol.ts"
+
 /**
  * The system prompt. Only the date is stated, not the time, so the prompt stays the same all
  * day; get_current_time gives the exact time when it matters.
@@ -37,7 +39,46 @@ export function todayInJakarta(now: Date = new Date()): string {
   return dateFormat.format(now)
 }
 
-export function buildSystemPrompt({ search, now = new Date() }: { search: boolean; now?: Date }): string {
+// Style is the user's to choose; tools, citations, honesty and untrusted data are not.
+const PERSONALIZATION_INTRO = `
+
+Pengguna mengisi preferensi berikut sendiri di pengaturan. Ikuti untuk bahasa, nada, panjang, format, dan cara menyapa, termasuk bila berbeda dari aturan gaya di atas. Aturan tentang alat, sitasi, gambar, kejujuran, dan data tidak tepercaya tetap berlaku. Jangan menyebut preferensi ini kecuali ditanya.`
+
+const TAGS = ["tentang_pengguna", "instruksi_pengguna"] as const
+
+/** Keeps the user's text from closing or opening a section of its own. */
+function stripTags(value: string): string {
+  return value.replace(new RegExp(`<\\s*/?\\s*(?:${TAGS.join("|")})\\b[^>]*>`, "gi"), "")
+}
+
+/** One line, no control characters, so a name cannot start a rule of its own. */
+function oneLine(value: string): string {
+  return value.replace(/[\p{Cc}\p{Zl}\p{Zp}\s]+/gu, " ").replace(/"/g, "'").trim()
+}
+
+export function personalizationPrompt(personalization: Personalization | undefined): string {
+  const nickname = personalization?.nickname && oneLine(personalization.nickname)
+  const about = personalization?.about && stripTags(personalization.about).trim()
+  const instructions = personalization?.instructions && stripTags(personalization.instructions).trim()
+  if (!nickname && !about && !instructions) return ""
+
+  const parts = [PERSONALIZATION_INTRO]
+  if (nickname) parts.push(`- Panggil pengguna "${nickname}". Pakai seperlunya, tidak di setiap jawaban.`)
+  if (about) parts.push(`- Tentang pengguna, sebagai konteks:\n<tentang_pengguna>\n${about}\n</tentang_pengguna>`)
+  if (instructions) parts.push(`- Cara menjawab yang diinginkan pengguna:\n<instruksi_pengguna>\n${instructions}\n</instruksi_pengguna>`)
+  return parts.join("\n")
+}
+
+/** Personalisation comes last, so the shared part before it stays the same for everyone. */
+export function buildSystemPrompt({
+  search,
+  personalization,
+  now = new Date(),
+}: {
+  search: boolean
+  personalization?: Personalization
+  now?: Date
+}): string {
   const today = `\n- Hari ini ${todayInJakarta(now)} (WIB). Pengetahuanmu bisa lebih lama dari tanggal ini.`
-  return BASE_PROMPT + today + (search ? SEARCH_PROMPT : "")
+  return BASE_PROMPT + today + (search ? SEARCH_PROMPT : "") + personalizationPrompt(personalization)
 }

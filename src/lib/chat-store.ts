@@ -15,6 +15,7 @@ import {
   type ChatEvent,
   type ChatRequestMessage,
   type FinishReason,
+  type Personalization,
   type ProviderTarget,
   type Source,
   type ThinkingLevel,
@@ -326,7 +327,14 @@ const STALLED = new Error("stalled")
  * An absent model means the server's default. `vision` tells whether it can see images.
  * `provider` is set for a model of a provider that the user added.
  */
-export type ReplyOptions = { thinking: ThinkingLevel; model?: string; provider?: ProviderTarget; vision: boolean }
+export type ReplyOptions = {
+  thinking: ThinkingLevel
+  model?: string
+  provider?: ProviderTarget
+  vision: boolean
+  /** Read when the reply starts, so a change in settings applies to the next message. */
+  personalization?: Personalization
+}
 
 async function requestReply(id: string, { vision, ...options }: ReplyOptions) {
   const conversation = state.conversations.find((item) => item.id === id)

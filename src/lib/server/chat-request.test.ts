@@ -1,7 +1,15 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { MAX_IMAGES, MAX_IMAGES_CHARS, MAX_IMAGES_PER_MESSAGE, MAX_REASONING_CHARS } from "../chat-protocol.ts"
+import {
+  MAX_ABOUT_CHARS,
+  MAX_IMAGES,
+  MAX_IMAGES_CHARS,
+  MAX_IMAGES_PER_MESSAGE,
+  MAX_INSTRUCTIONS_CHARS,
+  MAX_NICKNAME_CHARS,
+  MAX_REASONING_CHARS,
+} from "../chat-protocol.ts"
 import { chatRequestSchema } from "./chat-request.ts"
 
 const PREFIX = "data:image/png;base64,"
@@ -49,4 +57,15 @@ test("chatRequestSchema: thinking levels and reasoning of earlier replies", () =
   assert.equal(parse("off", "karena").data?.thinking, "off")
   assert.ok(!parse("medium").success)
   assert.ok(!parse("low", "x".repeat(MAX_REASONING_CHARS + 1)).success)
+})
+
+test("chatRequestSchema: personalization is optional, trimmed, and limited", () => {
+  const base = { messages: [user(undefined, "halo")] }
+  assert.equal(chatRequestSchema.parse(base).personalization, undefined)
+  const parsed = chatRequestSchema.parse({ ...base, personalization: { nickname: "  Rizal ", about: "  ", instructions: "Singkat." } })
+  assert.deepEqual(parsed.personalization, { nickname: "Rizal", about: undefined, instructions: "Singkat." })
+  for (const [key, max] of [["nickname", MAX_NICKNAME_CHARS], ["about", MAX_ABOUT_CHARS], ["instructions", MAX_INSTRUCTIONS_CHARS]] as const) {
+    assert.ok(chatRequestSchema.safeParse({ ...base, personalization: { [key]: "x".repeat(max) } }).success, key)
+    assert.ok(!chatRequestSchema.safeParse({ ...base, personalization: { [key]: "x".repeat(max + 1) } }).success, key)
+  }
 })

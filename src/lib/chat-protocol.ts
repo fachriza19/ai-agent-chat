@@ -110,3 +110,21 @@ export const STALL_MS = 45_000
 
 /** A page that a tool found or read, which the answer can cite. */
 export type Source = { url: string; title: string }
+
+export const MAX_NICKNAME_CHARS = 50
+export const MAX_ABOUT_CHARS = 1_500
+export const MAX_INSTRUCTIONS_CHARS = 1_500
+
+/**
+ * What the user told the assistant about themselves in Personalisasi. The browser keeps it and
+ * sends it with each chat request; the server adds it to the system prompt and stores nothing.
+ * Empty fields are left out.
+ */
+export type Personalization = {
+  /** What the assistant calls the user. */
+  nickname?: string
+  /** Work, interests, context. */
+  about?: string
+  /** How the assistant should answer. */
+  instructions?: string
+}

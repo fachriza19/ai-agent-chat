@@ -2,7 +2,7 @@ import "server-only"
 
 import type OpenAI from "openai"
 
-import type { ChatEvent, ChatRequestMessage, ThinkingLevel, TokenUsage } from "../chat-protocol.ts"
+import type { ChatEvent, ChatRequestMessage, Personalization, ThinkingLevel, TokenUsage } from "../chat-protocol.ts"
 import { addUsage } from "../usage.ts"
 import type { ProviderConnection } from "./provider.ts"
 import { streamChat, toTokenUsage } from "./router.ts"
@@ -71,11 +71,13 @@ export async function* runAgent(options: {
   thinking?: ThinkingLevel
   /** A provider that the user added. Without it the request goes to Aria Router. */
   provider?: ProviderConnection & { tools: boolean }
+  /** What the user wrote about themselves in Personalisasi. */
+  personalization?: Personalization
   signal: AbortSignal
 }): AsyncGenerator<ChatEvent, void, undefined> {
-  const { model, thinking, provider, signal } = options
+  const { model, thinking, provider, personalization, signal } = options
   const useTools = provider?.tools ?? true
-  const system = buildSystemPrompt({ search: useTools && canSearch })
+  const system = buildSystemPrompt({ search: useTools && canSearch, personalization })
   const messages: Message[] = [{ role: "system", content: system }, ...options.messages.map(toMessage)]
   let usage: TokenUsage | undefined
 

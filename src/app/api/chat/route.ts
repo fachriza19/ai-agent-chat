@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     model: provider ? body.model! : (model?.id ?? ""),
     thinking: provider ? (provider.thinking ? body.thinking : undefined) : resolveThinking(model, body.thinking),
     provider,
+    personalization: body.personalization,
     signal,
   })
   const custom = Boolean(provider)
