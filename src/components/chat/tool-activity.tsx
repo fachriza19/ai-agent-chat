@@ -12,6 +12,7 @@ import {
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import type { ToolPart } from "@/lib/chat-store"
+import { useLanguage } from "@/lib/i18n-client"
 import { cn } from "@/lib/utils"
 
 const ICONS: Record<string, LucideIcon> = {
@@ -30,9 +31,16 @@ function formatArguments(raw: string): string {
 }
 
 export function ToolActivity({ part, active }: { part: ToolPart; active: boolean }) {
+  const { t } = useLanguage()
   const Icon = ICONS[part.name] ?? WrenchIcon
   const failed = part.result ? !part.result.ok : !active
-  const status = part.result ? (part.result.ok ? "Selesai" : "Gagal") : active ? "Berjalan…" : "Tidak selesai"
+  const status = part.result
+    ? part.result.ok
+      ? t("common.done")
+      : t("common.failed")
+    : active
+      ? t("common.running")
+      : t("common.unfinished")
 
   return (
     <Collapsible className="my-3 max-w-full rounded-lg border bg-card text-sm first:mt-0">
@@ -47,12 +55,12 @@ export function ToolActivity({ part, active }: { part: ToolPart; active: boolean
       <CollapsibleContent>
         <dl className="space-y-3 border-t px-3 py-3 text-xs">
           <div>
-            <dt className="mb-1 text-muted-foreground">Argumen</dt>
+            <dt className="mb-1 text-muted-foreground">{t("tool.arguments")}</dt>
             <dd className="font-mono wrap-anywhere whitespace-pre-wrap">{formatArguments(part.arguments)}</dd>
           </div>
           {part.result && (
             <div>
-              <dt className="mb-1 text-muted-foreground">Hasil</dt>
+              <dt className="mb-1 text-muted-foreground">{t("tool.result")}</dt>
               <dd className="leading-5 wrap-anywhere whitespace-pre-wrap">{part.result.summary}</dd>
             </div>
           )}

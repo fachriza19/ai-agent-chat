@@ -9,6 +9,8 @@ import { PromptBox, type PromptEffort } from "@/components/ui/prompt-box"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MAX_MESSAGE_CHARS, THINKING_LEVELS, type ModelOption, type ThinkingLevel } from "@/lib/chat-protocol"
 import { isCustomModelId } from "@/lib/custom-providers"
+import { type MessageKey, numberLocale } from "@/lib/i18n"
+import { useLanguage } from "@/lib/i18n-client"
 import type { PreparedImage } from "@/lib/image"
 import { cn } from "@/lib/utils"
 
@@ -17,23 +19,26 @@ import { useAttachments } from "./use-attachments"
 
 // PromptBox can set effort by how long send is held. The visible control does that job
 // here, and a single effort turns the hold gesture off.
-const EFFORTS: PromptEffort[] = [{ id: "send", label: "Kirim" }]
 
-const THINKING_LABELS: Record<ThinkingLevel, { name: string; description: string }> = {
-  default: { name: "Default", description: "Mengikuti bawaan model" },
-  off: { name: "Off", description: "Langsung menjawab, paling cepat" },
-  low: { name: "Low", description: "Berpikir singkat" },
-  high: { name: "High", description: "Lebih teliti, lebih lambat" },
-  max: { name: "Max", description: "Paling teliti dan paling mahal" },
+/** The labels are dictionary keys, filled in during render with the app's language. */
+const THINKING_LABELS: Record<ThinkingLevel, { name: MessageKey; description: MessageKey }> = {
+  default: { name: "composer.thinking.default.name", description: "composer.thinking.default.description" },
+  off: { name: "composer.thinking.off.name", description: "composer.thinking.off.description" },
+  low: { name: "composer.thinking.low.name", description: "composer.thinking.low.description" },
+  high: { name: "composer.thinking.high.name", description: "composer.thinking.high.description" },
+  max: { name: "composer.thinking.max.name", description: "composer.thinking.max.description" },
 }
 
 /** Default also says which level it is for this model, when that is known. */
-function toThinkingOptions(defaultThinking: ModelOption["defaultThinking"]): PickerModel[] {
+function toThinkingOptions(defaultThinking: ModelOption["defaultThinking"], t: ReturnType<typeof useLanguage>["t"]): PickerModel[] {
   return THINKING_LEVELS.map((id) => ({
     id,
-    ...THINKING_LABELS[id],
+    name: t(THINKING_LABELS[id].name),
+    description: t(THINKING_LABELS[id].description),
     ...(id === "default" &&
-      defaultThinking && { description: `Bawaan model ini: ${THINKING_LABELS[defaultThinking].name}` }),
+      defaultThinking && {
+        description: t("composer.thinking.default.for", { level: t(THINKING_LABELS[defaultThinking].name) }),
+      }),
     // The picker shows this as the heading above the options.
     provider: "Thinking mode",
     icon: (
@@ -44,15 +49,14 @@ function toThinkingOptions(defaultThinking: ModelOption["defaultThinking"]): Pic
   }))
 }
 
-const priceFormat = new Intl.NumberFormat("id-ID", { style: "currency", currency: "USD", maximumFractionDigits: 3 })
-
-function toPickerModel({ id, name, provider, supportsVision, supportsThinking, pricePerMillion }: ModelOption): PickerModel {
+function toPickerModel({ id, name, provider, supportsVision, supportsThinking, pricePerMillion }: ModelOption, lang: ReturnType<typeof useLanguage>["lang"], t: ReturnType<typeof useLanguage>["t"]): PickerModel {
+  const price = new Intl.NumberFormat(numberLocale(lang), { style: "currency", currency: "USD", maximumFractionDigits: 3 })
   return {
     id,
     name,
     provider,
     // Built into the app, as opposed to a model added on the Providers page.
-    groupTag: isCustomModelId(id) ? undefined : "Bawaan",
+    groupTag: isCustomModelId(id) ? undefined : t("composer.group.builtIn"),
     icon: (
       <span className="grid size-4 place-items-center rounded-[5px] bg-secondary text-[10px] font-semibold text-secondary-foreground">
         {provider[0]}
@@ -60,7 +64,7 @@ function toPickerModel({ id, name, provider, supportsVision, supportsThinking, p
     ),
     badges: [...(supportsVision ? ["Vision"] : []), ...(supportsThinking ? ["Thinking"] : [])],
     description: pricePerMillion
-      ? `${priceFormat.format(pricePerMillion.prompt)} masuk, ${priceFormat.format(pricePerMillion.completion)} keluar / 1 jt token`
+      ? t("composer.price", { prompt: price.format(pricePerMillion.prompt), completion: price.format(pricePerMillion.completion) })
       : undefined,
   }
 }
@@ -90,9 +94,12 @@ export function Composer({
   onStop,
   onScanReceipt,
 }: ComposerProps) {
+  const { lang, t } = useLanguage()
   const [draft, setDraft] = useState("")
-  const pickerModels = useMemo(() => models.map(toPickerModel), [models])
-  const thinkingOptions = useMemo(() => toThinkingOptions(model?.defaultThinking), [model?.defaultThinking])
+  const pickerModels = useMemo(() => models.map((model) => toPickerModel(model, lang, t)), [models, lang, t])
+  const thinkingOptions = useMemo(() => toThinkingOptions(model?.defaultThinking, t), [model?.defaultThinking, t])
+  // PromptBox shows this as the send button's label.
+  const efforts = useMemo<PromptEffort[]>(() => [{ id: "send", label: t("composer.send") }], [t])
   const canThink = model?.supportsThinking ?? true
   const canSee = model?.supportsVision ?? true
   const attachments = useAttachments()
@@ -101,14 +108,14 @@ export function Composer({
   const receiptInput = useRef<HTMLInputElement>(null)
   const problem =
     images.length > 0 && !canSee
-      ? "Model ini tidak bisa melihat gambar. Pilih model lain atau hapus gambarnya."
+      ? t("composer.visionProblem")
       : attachments.error
 
   return (
     <>
       {draft.length >= MAX_MESSAGE_CHARS && (
         <p role="alert" className="px-2 pb-2 text-sm text-destructive">
-          Pesan sudah mencapai batas {MAX_MESSAGE_CHARS.toLocaleString("id-ID")} karakter. Teks selebihnya tidak dimasukkan.
+          {t("composer.limit", { n: MAX_MESSAGE_CHARS.toLocaleString(numberLocale(lang)) })}
         </p>
       )}
       {problem && (
@@ -139,12 +146,12 @@ export function Composer({
                   {/* eslint-disable-next-line @next/next/no-img-element -- a local blob, nothing to optimise */}
                   <img
                     src={image.previewUrl}
-                    alt={`Gambar ${index + 1}`}
+                    alt={t("composer.imageAlt", { n: index + 1 })}
                     className="size-16 rounded-xl border bg-muted object-cover"
                   />
                   <Button
                     size="icon-xs"
-                    aria-label={`Hapus gambar ${index + 1}`}
+                    aria-label={t("composer.removeImage", { n: index + 1 })}
                     className="absolute -top-2 -right-2 rounded-full"
                     onClick={() => attachments.remove(image)}
                   >
@@ -157,11 +164,11 @@ export function Composer({
         }
         status={busy ? "streaming" : "idle"}
         onStop={onStop}
-        efforts={EFFORTS}
-        placeholder="Tulis pesan"
+        efforts={efforts}
+        placeholder={t("composer.placeholder")}
         inputRef={inputRef}
         inputProps={{
-          "aria-label": "Pesan",
+          "aria-label": t("composer.inputAria"),
           maxLength: MAX_MESSAGE_CHARS,
           onPaste: attachments.onPaste,
           // Below 16px, iOS zooms the page when the field gets focus.
@@ -188,7 +195,7 @@ export function Composer({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Tambah gambar"
+                    aria-label={t("composer.addImage")}
                     disabled={!canSee}
                     className="rounded-full text-muted-foreground"
                     onClick={() => fileInput.current?.click()}
@@ -198,7 +205,7 @@ export function Composer({
                 </span>
               </TooltipTrigger>
               <TooltipContent>
-                {canSee ? "Tambah gambar, atau tempel di kotak pesan" : "Model ini tidak bisa melihat gambar"}
+                {canSee ? t("composer.addImageTip") : t("composer.noVisionTip")}
               </TooltipContent>
             </Tooltip>
             <input
@@ -218,7 +225,7 @@ export function Composer({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Scan struk"
+                    aria-label={t("composer.scan")}
                     disabled={!canSee}
                     className="rounded-full text-muted-foreground"
                     onClick={() => receiptInput.current?.click()}
@@ -227,7 +234,7 @@ export function Composer({
                   </Button>
                 </span>
               </TooltipTrigger>
-              <TooltipContent>{canSee ? "Scan struk" : "Model ini tidak bisa melihat gambar"}</TooltipContent>
+              <TooltipContent>{canSee ? t("composer.scanTip") : t("composer.noVisionTip")}</TooltipContent>
             </Tooltip>
             <AttachMenu
               canSee={canSee}
@@ -244,7 +251,7 @@ export function Composer({
               />
             )}
             <ModelPicker
-              label="Tingkat berpikir"
+              label={t("composer.thinking.aria")}
               models={thinkingOptions}
               value={canThink ? thinking : "off"}
               onChange={(id) => onThinkingChange(id as ThinkingLevel)}

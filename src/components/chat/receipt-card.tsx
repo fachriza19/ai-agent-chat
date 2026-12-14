@@ -6,6 +6,8 @@ import { useState, type ComponentProps } from "react"
 import { AiStatus } from "@/components/ui/ai-status"
 import { Button } from "@/components/ui/button"
 import type { Receipt, ReceiptResponse } from "@/lib/chat-protocol"
+import { errorMessage } from "@/lib/i18n"
+import { useLanguage } from "@/lib/i18n-client"
 import { formatUsage } from "@/lib/usage"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +41,7 @@ function NumberField({ value, onChange, ...props }: { label: string; className?:
 }
 
 function ReceiptForm({ result }: { result: ReceiptResponse }) {
+  const { t, lang } = useLanguage()
   const [receipt, setReceipt] = useState(result.receipt)
   // Rows need a key that survives removing one above them.
   const [keys, setKeys] = useState(() => receipt.items.map((_, index) => index))
@@ -49,22 +52,22 @@ function ReceiptForm({ result }: { result: ReceiptResponse }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Toko" value={receipt.merchant} onChange={(event) => update({ merchant: event.target.value })} />
-        <Field label="Tanggal" type="date" value={receipt.date ?? ""} onChange={(event) => update({ date: event.target.value || null })} />
-        <NumberField label="Total" value={receipt.total} onChange={(total) => update({ total })} />
-        <Field label="Mata uang" value={receipt.currency} onChange={(event) => update({ currency: event.target.value })} />
-        <Field label="Kategori" className="col-span-2" value={receipt.category} onChange={(event) => update({ category: event.target.value })} />
+        <Field label={t("receipt.merchant")} value={receipt.merchant} onChange={(event) => update({ merchant: event.target.value })} />
+        <Field label={t("receipt.date")} type="date" value={receipt.date ?? ""} onChange={(event) => update({ date: event.target.value || null })} />
+        <NumberField label={t("receipt.total")} value={receipt.total} onChange={(total) => update({ total })} />
+        <Field label={t("receipt.currency")} value={receipt.currency} onChange={(event) => update({ currency: event.target.value })} />
+        <Field label={t("receipt.category")} className="col-span-2" value={receipt.category} onChange={(event) => update({ category: event.target.value })} />
       </div>
-      <ul aria-label="Barang" className="space-y-2">
+      <ul aria-label={t("receipt.items")} className="space-y-2">
         {receipt.items.map((item, index) => (
           <li key={keys[index]} className="flex items-end gap-2">
-            <Field label="Barang" className="flex-1" value={item.name} onChange={(event) => updateItem(index, { name: event.target.value })} />
-            <NumberField label="Jumlah" className="w-16" value={item.qty} onChange={(qty) => updateItem(index, { qty })} />
-            <NumberField label="Harga satuan" className="w-24" value={item.price} onChange={(price) => updateItem(index, { price })} />
+            <Field label={t("receipt.item")} className="flex-1" value={item.name} onChange={(event) => updateItem(index, { name: event.target.value })} />
+            <NumberField label={t("receipt.qty")} className="w-16" value={item.qty} onChange={(qty) => updateItem(index, { qty })} />
+            <NumberField label={t("receipt.unitPrice")} className="w-24" value={item.price} onChange={(price) => updateItem(index, { price })} />
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Hapus barang: ${item.name || index + 1}`}
+              aria-label={t("receipt.removeItem", { name: item.name || index + 1 })}
               onClick={() => {
                 update({ items: receipt.items.filter((_, i) => i !== index) })
                 setKeys(keys.filter((_, i) => i !== index))
@@ -84,11 +87,11 @@ function ReceiptForm({ result }: { result: ReceiptResponse }) {
         }}
       >
         <PlusIcon />
-        Tambah barang
+        {t("receipt.add")}
       </Button>
       <p className="text-xs text-muted-foreground tabular-nums">
-        Hasil ini tidak disimpan. {result.model}
-        {result.usage && `: ${formatUsage(result.usage)}`}
+        {t("receipt.notSaved")} {result.model}
+        {result.usage && `: ${formatUsage(result.usage, lang)}`}
       </p>
     </div>
   )
@@ -97,24 +100,25 @@ function ReceiptForm({ result }: { result: ReceiptResponse }) {
 type ReceiptCardProps = { scan: ReceiptScan; onRetry: () => void; onClose: () => void }
 
 export function ReceiptCard({ scan, onRetry, onClose }: ReceiptCardProps) {
+  const { t, lang } = useLanguage()
   return (
-    <section aria-label="Hasil scan struk" className="mb-3 flex max-h-[55dvh] flex-col rounded-2xl border bg-card text-card-foreground">
+    <section aria-label={t("receipt.aria")} className="mb-3 flex max-h-[55dvh] flex-col rounded-2xl border bg-card text-card-foreground">
       <div className="flex items-center justify-between gap-2 border-b py-2 pr-2 pl-4">
-        <h2 className="text-sm font-medium">Scan struk</h2>
-        <Button variant="ghost" size="icon" aria-label="Tutup hasil scan" onClick={onClose}>
+        <h2 className="text-sm font-medium">{t("receipt.title")}</h2>
+        <Button variant="ghost" size="icon" aria-label={t("receipt.close")} onClick={onClose}>
           <XIcon />
         </Button>
       </div>
       <div className="min-h-0 overflow-y-auto p-4">
-        {scan.status === "scanning" && <AiStatus state="analyzing" label="Membaca struk" className="h-7" />}
+        {scan.status === "scanning" && <AiStatus state="analyzing" label={t("receipt.scanning")} className="h-7" />}
         {scan.status === "error" && (
           <>
             <p role="alert" className="text-sm text-destructive">
-              {scan.message}
+              {errorMessage(scan.error, lang)}
             </p>
             <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
               <RotateCcwIcon />
-              Coba lagi
+              {t("common.retry")}
             </Button>
           </>
         )}

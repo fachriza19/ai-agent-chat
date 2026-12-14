@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next"
 import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google"
 
+import { Toaster } from "@/components/ui/toaster"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { themeScript } from "@/lib/theme-script"
 
@@ -10,11 +11,11 @@ const sans = Plus_Jakarta_Sans({ variable: "--font-sans", subsets: ["latin"] })
 const code = Geist_Mono({ variable: "--font-code", subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Asisten AI",
-  description: "Asisten AI yang bisa mengecek waktu, berhitung, dan membaca halaman web.",
-  applicationName: "Asisten AI",
+  title: "Fala Assistance",
+  description: "An AI assistant that checks the time, calculates, and reads web pages.",
+  applicationName: "Fala Assistance",
   // Opened from the iOS home screen, the app runs full screen under a see-through status bar.
-  appleWebApp: { title: "Asisten AI", statusBarStyle: "black-translucent" },
+  appleWebApp: { title: "Fala Assistance", statusBarStyle: "black-translucent" },
   // iOS would otherwise turn prices and other numbers in replies into phone links.
   formatDetection: { telephone: false },
   // Next.js writes only the standard mobile-web-app-capable tag; iOS before 17 needs Apple's own.
@@ -35,7 +36,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // The theme script adds a class before React hydrates, which is expected.
-    <html lang="id" suppressHydrationWarning className={`${sans.variable} ${code.variable} antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${code.variable} antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[#1e1f23]" />
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+        <Toaster />
       </body>
     </html>
   )

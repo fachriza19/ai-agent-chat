@@ -4,6 +4,7 @@ import { ImagePlusIcon, PlusIcon, ReceiptTextIcon } from "lucide-react"
 import { DropdownMenu } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/lib/i18n-client"
 
 type AttachMenuProps = {
   /** False when the selected model cannot see images, which both choices need. */
@@ -21,10 +22,11 @@ const ITEM =
  * Above the small breakpoint the composer shows them side by side instead.
  */
 export function AttachMenu({ canSee, onAddImage, onScanReceipt, className }: AttachMenuProps) {
+  const { t } = useLanguage()
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Lampirkan" className={className}>
+        <Button variant="ghost" size="icon" aria-label={t("attach.attach")} className={className}>
           <PlusIcon className="size-5" />
         </Button>
       </DropdownMenu.Trigger>
@@ -38,14 +40,14 @@ export function AttachMenu({ canSee, onAddImage, onScanReceipt, className }: Att
         >
           <DropdownMenu.Item disabled={!canSee} onSelect={onAddImage} className={ITEM}>
             <ImagePlusIcon aria-hidden />
-            Tambah gambar
+            {t("attach.addImage")}
           </DropdownMenu.Item>
           <DropdownMenu.Item disabled={!canSee} onSelect={onScanReceipt} className={ITEM}>
             <ReceiptTextIcon aria-hidden />
-            Scan struk
+            {t("attach.scan")}
           </DropdownMenu.Item>
           {!canSee && (
-            <p className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">Model ini tidak bisa melihat gambar.</p>
+            <p className="px-3 pt-1.5 pb-1 text-xs text-muted-foreground">{t("attach.noVision")}</p>
           )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

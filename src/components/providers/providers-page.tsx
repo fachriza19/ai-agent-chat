@@ -7,7 +7,9 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { DeleteButton } from "@/components/ui/delete-button"
 import { maskKey, type CustomProvider } from "@/lib/custom-providers"
+import { useLanguage } from "@/lib/i18n-client"
 import { saveProviders, useProviders } from "@/lib/providers"
+import { toast } from "@/components/ui/toaster"
 
 import { ProviderForm } from "./provider-form"
 
@@ -24,15 +26,16 @@ function Chip({ children }: { children: React.ReactNode }) {
 }
 
 function DefaultProviderCard() {
+  const { t } = useLanguage()
   return (
     <article className="rounded-2xl border bg-card p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <h2 className="font-medium">Aria Router</h2>
-        <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">Bawaan</span>
+        <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary">{t("providers.defaultBadge")}</span>
       </div>
       <p className="mt-1 text-sm text-pretty text-muted-foreground">
         Diatur di server lewat <code className="font-mono text-[0.8rem]">ARIA_ROUTER_*</code> dan{" "}
-        <code className="font-mono text-[0.8rem]">ALLOWED_MODELS</code>. Tidak bisa diubah dari sini.
+        <code className="font-mono text-[0.8rem]">ALLOWED_MODELS</code>. {t("providers.defaultTail")}
       </p>
     </article>
   )
@@ -47,6 +50,7 @@ function ProviderCard({
   onEdit: () => void
   onDelete: () => void
 }) {
+  const { t } = useLanguage()
   return (
     <article className="rounded-2xl border bg-card p-4 sm:p-5">
       <div className="flex items-start gap-3">
@@ -56,11 +60,11 @@ function ProviderCard({
             {hostOf(provider.baseURL)} · <span className="font-mono text-[0.8rem]">{maskKey(provider.apiKey)}</span>
           </p>
         </div>
-        <Button variant="ghost" size="icon-lg" aria-label={`Ubah ${provider.name}`} onClick={onEdit}>
+        <Button variant="ghost" size="icon-lg" aria-label={t("providers.edit", { name: provider.name })} onClick={onEdit}>
           <PencilIcon />
         </Button>
         {/* DeleteButton is 48px tall by design; zoom fits it to the row. */}
-        <DeleteButton label={`Hapus ${provider.name}`} onConfirm={onDelete} className="shrink-0 bg-transparent [zoom:0.75]" />
+        <DeleteButton label={t("providers.delete", { name: provider.name })} onConfirm={onDelete} className="shrink-0 bg-transparent [zoom:0.75]" />
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {provider.models.map((model) => (
@@ -75,6 +79,7 @@ function ProviderCard({
 type Editing = string | "new" | null
 
 export function ProvidersPage() {
+  const { t } = useLanguage()
   const providers = useProviders()
   const [editing, setEditing] = useState<Editing>(null)
 
@@ -82,6 +87,7 @@ export function ProvidersPage() {
     const exists = providers.some((item) => item.id === provider.id)
     saveProviders(exists ? providers.map((item) => (item.id === provider.id ? provider : item)) : [...providers, provider])
     setEditing(null)
+    toast("success", t("providers.savedToast"))
   }
 
   return (
@@ -90,14 +96,12 @@ export function ProvidersPage() {
         <Button asChild variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground">
           <Link href="/">
             <ArrowLeftIcon />
-            Kembali ke obrolan
+            {t("common.back")}
           </Link>
         </Button>
 
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">Penyedia AI</h1>
-        <p className="mt-1.5 max-w-prose text-pretty text-muted-foreground">
-          Tambahkan API lain yang kompatibel dengan OpenAI. Modelnya muncul di pemilih model, di samping model bawaan.
-        </p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{t("providers.title")}</h1>
+        <p className="mt-1.5 max-w-prose text-pretty text-muted-foreground">{t("providers.subtitle")}</p>
 
         <div className="mt-8 grid gap-3">
           <DefaultProviderCard />
@@ -109,7 +113,10 @@ export function ProvidersPage() {
                 key={provider.id}
                 provider={provider}
                 onEdit={() => setEditing(provider.id)}
-                onDelete={() => saveProviders(providers.filter((item) => item.id !== provider.id))}
+                onDelete={() => {
+                  saveProviders(providers.filter((item) => item.id !== provider.id))
+                  toast("success", t("providers.deletedToast"))
+                }}
               />
             )
           )}
@@ -118,15 +125,14 @@ export function ProvidersPage() {
           ) : (
             <Button variant="outline" size="lg" className="h-12 border-dashed bg-transparent" onClick={() => setEditing("new")}>
               <PlusIcon />
-              Tambah penyedia
+              {t("providers.add")}
             </Button>
           )}
         </div>
 
         <p className="mt-8 flex gap-2 text-xs text-pretty text-muted-foreground">
           <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
-          API key disimpan hanya di browser ini. Server aplikasi meneruskannya ke penyedia saat Anda mengobrol, tanpa
-          menyimpannya. Jangan menambahkan key di komputer bersama.
+          {t("providers.privacy")}
         </p>
       </div>
     </div>

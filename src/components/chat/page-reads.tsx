@@ -1,6 +1,7 @@
 "use client"
 
 import { WebSearch, type WebSource } from "@/components/ui/web-search"
+import { useLanguage } from "@/lib/i18n-client"
 import type { AssistantPart, ToolPart } from "@/lib/chat-store"
 
 /** WebSearch has no failed state, so failed and interrupted reads stay in ToolActivity. */
@@ -26,13 +27,14 @@ function toSource(part: ToolPart, index: number): WebSource {
 
 /** The pages the agent reads with fetch_url, as a list of sources. */
 export function PageReads({ parts }: { parts: ToolPart[] }) {
+  const { t } = useLanguage()
   const pending = parts.filter((part) => !part.result)
   const label =
     pending.length === 0
-      ? `${parts.length} halaman dibaca`
+      ? t("pagereads.read", { n: parts.length })
       : pending.length === 1
-        ? `Membaca ${URL.parse(urlOf(pending[0]))?.hostname ?? "halaman"}`
-        : `Membaca ${pending.length} halaman`
+        ? t("pagereads.reading", { host: URL.parse(urlOf(pending[0]))?.hostname ?? t("pagereads.page") })
+        : t("pagereads.readingMany", { n: pending.length })
 
   return (
     <WebSearch

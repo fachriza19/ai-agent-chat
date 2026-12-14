@@ -6,7 +6,7 @@ import { prepareImage, toDataUrl } from "@/lib/image"
 export type ReceiptScan =
   | { status: "scanning" }
   | { status: "done"; result: ReceiptResponse }
-  | { status: "error"; message: string }
+  | { status: "error"; error: ChatError }
 
 /** One scan at a time. The result lives only as long as the card is open. */
 export function useReceiptScan() {
@@ -30,11 +30,17 @@ export function useReceiptScan() {
         signal,
       })
       const body: ReceiptResponse | { error: ChatError } = await response.json()
-      next = "error" in body ? { status: "error", message: body.error.message } : { status: "done", result: body }
+      next = "error" in body ? { status: "error", error: body.error } : { status: "done", result: body }
     } catch (cause) {
       // prepareImage explains itself; anything else is the connection.
       const isOwn = cause instanceof Error && cause.constructor === Error
-      next = { status: "error", message: isOwn ? cause.message : "Koneksi ke server terputus. Periksa jaringan, lalu coba lagi." }
+      next = {
+        status: "error",
+        error: isOwn
+          ? // prepareImage already made a localized message; no code translation at display.
+            { code: "image", message: (cause as Error).message }
+          : { code: "network", message: "Koneksi ke server terputus. Periksa jaringan, lalu coba lagi." },
+      }
     }
     if (!signal.aborted) setScan(next)
   }

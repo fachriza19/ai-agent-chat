@@ -1,3 +1,4 @@
+import { numberLocale, translate as text, type Language } from "./i18n.ts"
 import type { TokenUsage } from "./chat-protocol.ts"
 
 export function addUsage(a: TokenUsage | undefined, b: TokenUsage | undefined): TokenUsage | undefined {
@@ -10,20 +11,25 @@ export function addUsage(a: TokenUsage | undefined, b: TokenUsage | undefined): 
   }
 }
 
-const numberFormat = new Intl.NumberFormat("id-ID")
-const costFormat = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "USD",
-  maximumSignificantDigits: 2,
-})
+const numberFormat = (lang: Language) => new Intl.NumberFormat(numberLocale(lang))
+const costFormat = (lang: Language) =>
+  new Intl.NumberFormat(numberLocale(lang), {
+    style: "currency",
+    currency: "USD",
+    maximumSignificantDigits: 2,
+  })
 
-export function formatUsage({ promptTokens, completionTokens, totalTokens, cost }: TokenUsage) {
-  const tokens = `${numberFormat.format(totalTokens)} token (${numberFormat.format(promptTokens)} masuk, ${numberFormat.format(completionTokens)} keluar)`
-  return cost === undefined ? tokens : `${tokens}, biaya ${costFormat.format(cost)}`
+export function formatUsage({ promptTokens, completionTokens, totalTokens, cost }: TokenUsage, lang: Language = "id") {
+  const tokens = text(lang, "usage.tokens", {
+    total: numberFormat(lang).format(totalTokens),
+    prompt: numberFormat(lang).format(promptTokens),
+    completion: numberFormat(lang).format(completionTokens),
+  })
+  return cost === undefined ? tokens : text(lang, "usage.cost", { tokens, cost: costFormat(lang).format(cost) })
 }
 
 /** Total tokens and cost, for a phone's footer, where the full breakdown takes two lines. */
-export function formatUsageShort({ totalTokens, cost }: TokenUsage) {
-  const tokens = `${numberFormat.format(totalTokens)} token`
-  return cost === undefined ? tokens : `${tokens} · ${costFormat.format(cost)}`
+export function formatUsageShort({ totalTokens, cost }: TokenUsage, lang: Language = "id") {
+  const tokens = text(lang, "usage.short", { total: numberFormat(lang).format(totalTokens) })
+  return cost === undefined ? tokens : `${tokens} · ${costFormat(lang).format(cost)}`
 }

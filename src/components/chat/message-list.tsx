@@ -6,6 +6,8 @@ import { memo, type ReactNode, useEffect, useLayoutEffect, useRef, useState } fr
 import { Button } from "@/components/ui/button"
 import { StreamingResponse } from "@/components/ui/streaming-response"
 import type { ChatErrorCode } from "@/lib/chat-protocol"
+import { errorMessage } from "@/lib/i18n"
+import { useLanguage } from "@/lib/i18n-client"
 import type { AgentPhase, AssistantMessage, AssistantPart, Message, ToolPart } from "@/lib/chat-store"
 import { formatUsage } from "@/lib/usage"
 
@@ -21,16 +23,16 @@ import { WorkingStatus } from "./working-status"
 // The same request would fail again. After a quota or model error, another model may work.
 const PERMANENT_ERRORS: ChatErrorCode[] = ["bad_request", "config", "too_large", "unauthorized"]
 
-function noteFor(message: AssistantMessage): string | null {
+function noteFor(message: AssistantMessage, t: ReturnType<typeof useLanguage>["t"]): string | null {
   switch (message.finish) {
     case "stop":
-      return message.parts.some((part) => part.type !== "reasoning") ? null : "Model tidak memberikan jawaban."
+      return message.parts.some((part) => part.type !== "reasoning") ? null : t("messages.note.none")
     case "length":
-      return "Jawaban terpotong karena mencapai batas panjang."
+      return t("messages.note.length")
     case "max_steps":
-      return "Agent berhenti karena mencapai batas 5 langkah."
+      return t("messages.note.maxSteps")
     default:
-      return "Jawaban dihentikan."
+      return t("messages.note.stopped")
   }
 }
 
@@ -68,9 +70,10 @@ type AssistantRowProps = {
 }
 
 function AssistantRow({ message, isLast, phase, onRetry }: AssistantRowProps) {
+  const { lang, t } = useLanguage()
   const active = phase !== undefined
   const groups = groupPageReads(message.parts, active)
-  const note = active || message.error ? null : noteFor(message)
+  const note = active || message.error ? null : noteFor(message, t)
   const canRetry =
     isLast && !active && (message.error ? !PERMANENT_ERRORS.includes(message.error.code) : message.finish !== "stop" || note)
   const renderLink = useCitations(message)
@@ -117,20 +120,20 @@ function AssistantRow({ message, isLast, phase, onRetry }: AssistantRowProps) {
         {phase && <WorkingStatus phase={phase} lastPart={message.parts.at(-1)} />}
         {message.error && (
           <p role="alert" className="mt-2 text-destructive first:mt-0">
-            {message.error.message}
+            {errorMessage(message.error, lang)}
           </p>
         )}
         {note && <p className="mt-2 text-sm text-muted-foreground first:mt-0">{note}</p>}
         {canRetry && (
           <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
             <RotateCcwIcon />
-            Coba lagi
+            {t("common.retry")}
           </Button>
         )}
         {message.usage && !active && (
           <p className="mt-3 text-xs text-muted-foreground tabular-nums">
             {message.model && `${message.model}: `}
-            {formatUsage(message.usage)}
+            {formatUsage(message.usage, lang)}
           </p>
         )}
       </div>
@@ -171,6 +174,7 @@ type MessageListProps = {
 }
 
 export function MessageList({ messages, phase, onRetry, children }: MessageListProps) {
+  const { t } = useLanguage()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
@@ -247,7 +251,7 @@ export function MessageList({ messages, phase, onRetry, children }: MessageListP
           <Button
             variant="outline"
             size="icon"
-            aria-label="Ke pesan terbaru"
+            aria-label={t("messages.newest")}
             onClick={scrollToEnd}
             className="absolute -top-12 left-1/2 z-10 -translate-x-1/2 rounded-full bg-card shadow-md animate-in fade-in-0 zoom-in-90 dark:bg-card dark:hover:bg-accent"
           >

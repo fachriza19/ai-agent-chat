@@ -1,11 +1,12 @@
 "use client"
 
-import { CompassIcon, EllipsisIcon, ShareIcon, SmartphoneIcon, SquarePlusIcon, XIcon } from "lucide-react"
+import { CompassIcon, ShareIcon, SmartphoneIcon, SquarePlusIcon, XIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import type { Install } from "@/lib/install"
+import { useLanguage } from "@/lib/i18n-client"
 
 function AppIcon({ size }: { size: number }) {
   return (
@@ -28,27 +29,28 @@ type InstallBannerProps = {
 
 /** A card above the message box on the empty chat, on phones that can still install the app. */
 export function InstallBanner({ install, onShowSteps }: InstallBannerProps) {
+  const { t } = useLanguage()
   if (!install.showBanner) return null
   return (
     <section
-      aria-label="Pasang aplikasi"
+      aria-label={t("install.banner.aria")}
       className="mb-3 flex items-center gap-3 rounded-2xl border bg-card p-3 pr-1.5 text-card-foreground shadow-xs animate-in fade-in-0 slide-in-from-bottom-2"
     >
       <AppIcon size={40} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">Pasang Asisten AI</p>
-        <p className="text-xs text-pretty text-muted-foreground">Buka dari layar utama, layar penuh seperti aplikasi.</p>
+        <p className="text-sm font-medium">{t("install.banner.title", { name: t("app.name") })}</p>
+        <p className="text-xs text-pretty text-muted-foreground">{t("install.banner.subtitle")}</p>
       </div>
       {install.method === "steps" ? (
         <Button size="sm" onClick={onShowSteps}>
-          Caranya
+          {t("install.banner.how")}
         </Button>
       ) : (
         <Button size="sm" onClick={() => void install.prompt()}>
-          Instal
+          {t("install.banner.install")}
         </Button>
       )}
-      <Button variant="ghost" size="icon-sm" aria-label="Tutup" className="text-muted-foreground" onClick={install.dismissBanner}>
+      <Button variant="ghost" size="icon-sm" aria-label={t("common.close")} className="text-muted-foreground" onClick={install.dismissBanner}>
         <XIcon />
       </Button>
     </section>
@@ -56,13 +58,14 @@ export function InstallBanner({ install, onShowSteps }: InstallBannerProps) {
 }
 
 function Step({ number, icon, children }: { number: number; icon: ReactNode; children: ReactNode }) {
+  const { t } = useLanguage()
   return (
     <li className="flex items-center gap-3.5">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-secondary-foreground [&_svg]:size-5">
         {icon}
       </span>
       <p className="min-w-0 flex-1 text-[15px] text-pretty">
-        <span className="sr-only">Langkah {number}: </span>
+        <span className="sr-only">{t("install.steps.step", { n: number })}</span>
         {children}
       </p>
     </li>
@@ -77,6 +80,7 @@ type InstallStepsProps = {
 
 /** How to add the app to the iOS home screen, which only Safari's Share menu can do. */
 export function InstallSteps({ install, open, onOpenChange }: InstallStepsProps) {
+  const { t } = useLanguage()
   // Opening in Safari comes first when the page is inside another app.
   const first = install.inApp ? 2 : 1
   return (
@@ -87,34 +91,31 @@ export function InstallSteps({ install, open, onOpenChange }: InstallStepsProps)
       >
         <SheetHeader className="items-center gap-2 px-6 pt-7 text-center">
           <AppIcon size={64} />
-          <SheetTitle className="mt-2 text-lg">Pasang di layar utama</SheetTitle>
+          <SheetTitle className="mt-2 text-lg">{t("install.steps.title")}</SheetTitle>
           <SheetDescription className="text-pretty">
-            Asisten AI jadi punya ikon sendiri dan terbuka layar penuh, tanpa bilah browser.
+            {t("install.steps.subtitle", { name: t("app.name") })}
           </SheetDescription>
         </SheetHeader>
 
         <ol className="flex flex-col gap-4 px-6 pt-3 pb-5">
           {install.inApp && (
             <Step number={1} icon={<CompassIcon />}>
-              Buka halaman ini di <strong className="font-medium">Safari</strong> dulu. Browser di dalam aplikasi lain tidak
-              bisa memasangnya.
+              <span dangerouslySetInnerHTML={{ __html: t("install.steps.safari") }} />
             </Step>
           )}
           <Step number={first} icon={<ShareIcon />}>
-            Ketuk <strong className="font-medium">Bagikan</strong> di bilah Safari. Jika tidak terlihat, ketuk{" "}
-            <EllipsisIcon aria-label="tombol lainnya" className="inline size-4 align-[-3px]" /> dulu.
+            <span dangerouslySetInnerHTML={{ __html: t("install.steps.share") }} />
           </Step>
           <Step number={first + 1} icon={<SquarePlusIcon />}>
-            Gulir ke bawah, lalu pilih <strong className="font-medium">Tambahkan ke Layar Utama</strong>.
+            <span dangerouslySetInnerHTML={{ __html: t("install.steps.add") }} />
           </Step>
           <Step number={first + 2} icon={<SmartphoneIcon />}>
-            Ketuk <strong className="font-medium">Tambah</strong> di pojok kanan atas. Ikonnya muncul di layar utama.
+            <span dangerouslySetInnerHTML={{ __html: t("install.steps.confirm") }} />
           </Step>
         </ol>
 
         <p className="mx-6 rounded-xl bg-muted px-3.5 py-2.5 text-xs text-pretty text-muted-foreground">
-          Aplikasi di layar utama menyimpan obrolan dan penyedia AI secara terpisah dari Safari, jadi yang sudah ada di Safari
-          tidak ikut pindah.
+          {t("install.steps.note")}
         </p>
 
         <div className="px-6 pt-4">
@@ -126,7 +127,7 @@ export function InstallSteps({ install, open, onOpenChange }: InstallStepsProps)
               onOpenChange(false)
             }}
           >
-            Mengerti
+            {t("install.steps.gotIt")}
           </Button>
         </div>
       </SheetContent>

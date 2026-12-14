@@ -1,3 +1,5 @@
+import { msg } from "./i18n-client.ts"
+
 export type PreparedImage = { blob: Blob; width: number; height: number }
 
 const MAX_FILE_BYTES = 32 * 1024 * 1024
@@ -9,18 +11,18 @@ const JPEG_QUALITY = 0.8
  * Throws an Error with a message for the user.
  */
 export async function prepareImage(file: File): Promise<PreparedImage> {
-  if (!file.type.startsWith("image/")) throw new Error("Hanya file gambar yang bisa ditambahkan.")
-  if (file.size > MAX_FILE_BYTES) throw new Error("Ukuran gambar maksimal 32 MB.")
+  if (!file.type.startsWith("image/")) throw new Error(msg("image.error.notImage"))
+  if (file.size > MAX_FILE_BYTES) throw new Error(msg("image.error.tooBig"))
 
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("Gambar ini tidak bisa dibaca. Gunakan JPEG, PNG, WebP, atau GIF.")
+    throw new Error(msg("image.error.unreadable"))
   })
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement("canvas")
   canvas.width = Math.max(1, Math.round(bitmap.width * scale))
   canvas.height = Math.max(1, Math.round(bitmap.height * scale))
   const context = canvas.getContext("2d")
-  if (!context) throw new Error("Browser ini tidak bisa memproses gambar.")
+  if (!context) throw new Error(msg("image.error.noCanvas"))
   // JPEG has no transparency and would turn it black.
   context.fillStyle = "#fff"
   context.fillRect(0, 0, canvas.width, canvas.height)
@@ -29,7 +31,7 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   bitmap.close()
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY))
-  if (!blob) throw new Error("Browser ini tidak bisa memproses gambar.")
+  if (!blob) throw new Error(msg("image.error.noCanvas"))
   return { blob, width: canvas.width, height: canvas.height }
 }
 

@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (cause instanceof UnreadableReceiptError) {
       console.error("[receipt] unreadable:", cause instanceof TruncatedReceiptError ? "truncated" : cause.message)
       return errorResponse(422, {
-        code: "unreadable",
+        code: cause instanceof TruncatedReceiptError ? "unreadableTruncated" : "unreadable",
         message:
           cause instanceof TruncatedReceiptError
             ? "Hasilnya terlalu panjang untuk model ini. Pilih model lain, atau foto struknya per bagian."

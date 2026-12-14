@@ -3,8 +3,8 @@ import type { Metadata } from "next"
 import { PersonalizationPage } from "@/components/personalization/personalization-page"
 
 export const metadata: Metadata = {
-  title: "Personalisasi · Asisten AI",
-  description: "Atur nama panggilan, info tentang Anda, dan cara asisten menjawab.",
+  title: "Personalization · Fala Assistance",
+  description: "Set your nickname, info about you, and how the assistant answers.",
 }
 
 export default function Page() {

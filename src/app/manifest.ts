@@ -4,10 +4,10 @@ import type { MetadataRoute } from "next"
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Asisten AI",
-    short_name: "Asisten AI",
-    description: "Asisten AI yang bisa mengecek waktu, berhitung, dan membaca halaman web.",
-    lang: "id",
+    name: "Fala Assistance",
+    short_name: "Fala Assistance",
+    description: "An AI assistant that checks the time, calculates, and reads web pages.",
+    lang: "en",
     start_url: "/",
     scope: "/",
     display: "standalone",

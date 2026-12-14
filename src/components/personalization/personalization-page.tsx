@@ -12,13 +12,15 @@ import { Textarea } from "@/components/ui/textarea"
 import { MAX_ABOUT_CHARS, MAX_INSTRUCTIONS_CHARS, MAX_NICKNAME_CHARS } from "@/lib/chat-protocol"
 import { EMPTY_PERSONALIZATION, type PersonalizationSettings } from "@/lib/personalization"
 import { savePersonalization, usePersonalization } from "@/lib/personalization-store"
+import { numberLocale } from "@/lib/i18n"
+import { useLanguage } from "@/lib/i18n-client"
 
-function Counter({ value, max }: { value: string; max: number }) {
+function Counter({ value, max, lang }: { value: string; max: number; lang: ReturnType<typeof useLanguage>["lang"] }) {
   // Only shown near the limit, where it helps.
   if (value.length < max * 0.8) return null
   return (
     <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">
-      {value.length.toLocaleString("id-ID")}/{max.toLocaleString("id-ID")}
+      {value.length.toLocaleString(numberLocale(lang))}/{max.toLocaleString(numberLocale(lang))}
     </span>
   )
 }
@@ -29,6 +31,7 @@ function Field({
   hint,
   value,
   max,
+  lang,
   children,
 }: {
   id: string
@@ -36,13 +39,14 @@ function Field({
   hint: string
   value: string
   max: number
+  lang: ReturnType<typeof useLanguage>["lang"]
   children: React.ReactNode
 }) {
   return (
     <div className="grid gap-2">
       <div className="flex items-end justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
-        <Counter value={value} max={max} />
+        <Counter value={value} max={max} lang={lang} />
       </div>
       {children}
       <p id={`${id}-hint`} className="text-xs text-pretty text-muted-foreground">
@@ -62,6 +66,7 @@ function PersonalizationForm({
   saved: boolean
   setSaved: (saved: boolean) => void
 }) {
+  const { lang, t } = useLanguage()
   const id = useId()
   const [draft, setDraft] = useState(initial)
   const dirty = (Object.keys(draft) as (keyof PersonalizationSettings)[]).some((key) => draft[key] !== initial[key])
@@ -88,10 +93,8 @@ function PersonalizationForm({
     <form onSubmit={submit} className="mt-8 grid gap-6 rounded-2xl border bg-card p-4 sm:p-5">
       <div className="flex items-start justify-between gap-4">
         <div className="grid gap-1">
-          <Label htmlFor={`${id}-enabled`}>Pakai personalisasi</Label>
-          <p className="text-xs text-pretty text-muted-foreground">
-            Berlaku untuk pesan berikutnya di semua percakapan. Matikan untuk menyimpan isinya tanpa dipakai.
-          </p>
+          <Label htmlFor={`${id}-enabled`}>{t("personalization.use")}</Label>
+          <p className="text-xs text-pretty text-muted-foreground">{t("personalization.useHint")}</p>
         </div>
         <Switch id={`${id}-enabled`} checked={draft.enabled} onCheckedChange={(value) => update("enabled", value)} />
       </div>
@@ -99,17 +102,18 @@ function PersonalizationForm({
       <fieldset disabled={!draft.enabled} className="grid gap-6 disabled:opacity-60">
         <Field
           id={`${id}-nickname`}
-          label="Asisten memanggil Anda"
-          hint="Nama atau sapaan, misalnya Rizal, Kak Ana, atau Pak Budi."
+          label={t("personalization.nickname")}
+          hint={t("personalization.nicknameHint")}
           value={draft.nickname}
           max={MAX_NICKNAME_CHARS}
+          lang={lang}
         >
           <Input
             id={`${id}-nickname`}
             value={draft.nickname}
             maxLength={MAX_NICKNAME_CHARS}
             autoComplete="nickname"
-            placeholder="Nama panggilan"
+            placeholder={t("personalization.nicknamePlaceholder")}
             aria-describedby={`${id}-nickname-hint`}
             onChange={(event) => update("nickname", event.target.value)}
           />
@@ -117,17 +121,18 @@ function PersonalizationForm({
 
         <Field
           id={`${id}-about`}
-          label="Tentang Anda"
-          hint="Pekerjaan, minat, atau hal lain yang membantu asisten memahami Anda."
+          label={t("personalization.about")}
+          hint={t("personalization.aboutHint")}
           value={draft.about}
           max={MAX_ABOUT_CHARS}
+          lang={lang}
         >
           <Textarea
             id={`${id}-about`}
             value={draft.about}
             maxLength={MAX_ABOUT_CHARS}
             className="max-h-60"
-            placeholder="Contoh: Saya pengembang backend di Jakarta, sering memakai Go dan PostgreSQL."
+            placeholder={t("personalization.aboutPlaceholder")}
             aria-describedby={`${id}-about-hint`}
             onChange={(event) => update("about", event.target.value)}
           />
@@ -135,17 +140,18 @@ function PersonalizationForm({
 
         <Field
           id={`${id}-instructions`}
-          label="Instruksi khusus"
-          hint="Bahasa, nada, panjang, dan format jawaban. Aturan keamanan, alat, dan sitasi tetap berlaku."
+          label={t("personalization.instructions")}
+          hint={t("personalization.instructionsHint")}
           value={draft.instructions}
           max={MAX_INSTRUCTIONS_CHARS}
+          lang={lang}
         >
           <Textarea
             id={`${id}-instructions`}
             value={draft.instructions}
             maxLength={MAX_INSTRUCTIONS_CHARS}
             className="max-h-60"
-            placeholder="Contoh: Jawab singkat dan langsung ke inti. Pakai bahasa santai. Sertakan contoh kode bila relevan."
+            placeholder={t("personalization.instructionsPlaceholder")}
             aria-describedby={`${id}-instructions-hint`}
             onChange={(event) => update("instructions", event.target.value)}
           />
@@ -156,14 +162,14 @@ function PersonalizationForm({
         {saved && !dirty && (
           <span className="mr-auto flex items-center gap-1.5 text-sm text-muted-foreground" role="status">
             <CheckIcon className="size-4 text-primary" aria-hidden />
-            Tersimpan
+            {t("personalization.saved")}
           </span>
         )}
         <Button type="button" variant="ghost" onClick={clear} disabled={empty}>
-          Kosongkan
+          {t("personalization.clear")}
         </Button>
         <Button type="submit" disabled={!dirty}>
-          Simpan
+          {t("common.save")}
         </Button>
       </div>
     </form>
@@ -171,6 +177,7 @@ function PersonalizationForm({
 }
 
 export function PersonalizationPage() {
+  const { t } = useLanguage()
   const { raw, settings } = usePersonalization()
   const [saved, setSaved] = useState(false)
 
@@ -180,23 +187,19 @@ export function PersonalizationPage() {
         <Button asChild variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground">
           <Link href="/">
             <ArrowLeftIcon />
-            Kembali ke obrolan
+            {t("common.back")}
           </Link>
         </Button>
 
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">Personalisasi</h1>
-        <p className="mt-1.5 max-w-prose text-pretty text-muted-foreground">
-          Beri tahu asisten cara memanggil Anda dan cara menjawab yang Anda suka. Isinya ditambahkan ke instruksi sistem
-          di setiap pesan.
-        </p>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight">{t("personalization.title")}</h1>
+        <p className="mt-1.5 max-w-prose text-pretty text-muted-foreground">{t("personalization.subtitle")}</p>
 
         {/* Remounts when the saved value arrives after hydration or changes in another tab. */}
         <PersonalizationForm key={raw ?? ""} initial={settings} saved={saved} setSaved={setSaved} />
 
         <p className="mt-8 flex gap-2 text-xs text-pretty text-muted-foreground">
           <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
-          Disimpan hanya di browser ini dan dikirim ke penyedia model bersama setiap pesan. Jangan menulis kata sandi
-          atau data rahasia di sini.
+          {t("personalization.privacy")}
         </p>
       </div>
     </div>

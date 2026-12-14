@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels, a toggleLabel prop and theme colours.
+ * Changed here: bilingual labels, a toggleLabel prop and theme colours.
  */
 "use client";
 
@@ -14,6 +14,7 @@ import {
   useReducedMotion,
   type Transition,
 } from "motion/react";
+import { useLanguage } from "@/lib/i18n-client";
 import { cn } from "@/lib/utils";
 
 const LEVELS = [
@@ -156,11 +157,12 @@ export function PasswordInput({
   autoComplete = "current-password",
   className,
   inputClassName,
-  toggleLabel = "Tampilkan",
+  toggleLabel,
   onFocus,
   onBlur,
   ...props
 }: PasswordInputProps) {
+  const { t } = useLanguage();
   const [uncontrolled, setUncontrolled] = useState(defaultValue);
   const [visible, setVisible] = useState(defaultVisible);
   const [focused, setFocused] = useState(false);
@@ -316,7 +318,7 @@ export function PasswordInput({
         <button
           type="button"
           data-slot="password-input-toggle"
-          aria-label={toggleLabel}
+          aria-label={toggleLabel ?? t("password.show")}
           aria-pressed={visible}
           disabled={disabled}
           onPointerDown={(event) => event.preventDefault()}

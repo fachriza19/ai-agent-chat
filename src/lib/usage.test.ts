@@ -16,6 +16,8 @@ test("addUsage: sums tokens and cost, and keeps an unknown cost unknown", () => 
 })
 
 test("formatUsageShort: total tokens and cost only, for narrow screens", () => {
-  assert.equal(formatUsageShort(usage(83_447, 0.013)), "83.448 token · US$0,013")
-  assert.equal(formatUsageShort(usage(9)), "10 token")
+  assert.equal(formatUsageShort(usage(83_447, 0.013), "id"), "83.448 token · US$0,013")
+  assert.equal(formatUsageShort(usage(9), "id"), "10 token")
+  assert.equal(formatUsageShort(usage(83_447, 0.013), "en"), "83,448 tokens · $0.013")
+  assert.equal(formatUsageShort(usage(9), "en"), "10 tokens")
 })

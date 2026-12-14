@@ -1,6 +1,7 @@
 import { useState, type ClipboardEvent } from "react"
 
 import { MAX_IMAGES_CHARS, MAX_IMAGES_PER_MESSAGE } from "@/lib/chat-protocol"
+import { msg } from "@/lib/i18n-client"
 import { dataUrlLength, prepareImage, type PreparedImage } from "@/lib/image"
 
 export type Attachment = PreparedImage & { previewUrl: string }
@@ -13,19 +14,19 @@ export function useAttachments() {
 
   async function add(files: File[]) {
     const accepted = files.slice(0, Math.max(0, MAX_IMAGES_PER_MESSAGE - images.length - pending))
-    setError(accepted.length < files.length ? `Maksimal ${MAX_IMAGES_PER_MESSAGE} gambar per pesan.` : null)
+    setError(accepted.length < files.length ? msg("attachments.error.max", { n: MAX_IMAGES_PER_MESSAGE }) : null)
     setPending((count) => count + accepted.length)
     let total = images.reduce((sum, image) => sum + dataUrlLength(image.blob), 0)
     for (const file of accepted) {
       try {
         const image = await prepareImage(file)
         const length = dataUrlLength(image.blob)
-        if (total + length > MAX_IMAGES_CHARS) throw new Error("Ukuran semua gambar maksimal 10 MB.")
+        if (total + length > MAX_IMAGES_CHARS) throw new Error(msg("attachments.error.total"))
         total += length
         const previewUrl = URL.createObjectURL(image.blob)
         setImages((current) => [...current, { ...image, previewUrl }])
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Gambar ini tidak bisa dibaca.")
+        setError(cause instanceof Error ? cause.message : msg("attachments.error.unreadable"))
       } finally {
         setPending((count) => count - 1)
       }

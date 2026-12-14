@@ -16,6 +16,7 @@ import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { CodeBlock } from '@/components/ui/code-block'
 import { COPY_LANG, parseBlocks, withoutCopyFences, type MarkdownBlock } from '@/lib/markdown-blocks'
+import { useLanguage } from '@/lib/i18n-client'
 import { cn } from '@/lib/utils'
 
 export type StreamingResponseStatus = 'streaming' | 'done' | 'stopped'
@@ -394,12 +395,13 @@ function Caret({ ink, reduced, trackRef }: { ink?: string; reduced: boolean; tra
 
 // unchanged while the text around it grows, so a finished block is highlighted only once
 const FencedCode = memo(function FencedCode({ lang, text }: { lang: string; text: string }) {
+    const { t } = useLanguage()
     const copyReady = lang === COPY_LANG
     return (
         <CodeBlock
             code={text}
             language={lang}
-            filename={copyReady ? 'Siap disalin' : lang || 'teks'}
+            filename={copyReady ? t('reply.copyReady') : lang || t('reply.copyText')}
             prose={copyReady}
             accent="#3f9a3a"
             showLineNumbers={false}
@@ -477,6 +479,7 @@ function StreamingResponse({
     className,
     ...props
 }: StreamingResponseProps) {
+    const { t } = useLanguage()
     const reduced = !!useReducedMotion()
     const streaming = status === 'streaming'
 
@@ -589,14 +592,14 @@ function StreamingResponse({
                         className="-ml-2 mt-2 flex items-center text-muted-foreground pointer-coarse:-ml-3"
                     >
                         <motion.span variants={itemVariants}>
-                            <IconButton label={copied ? 'Tersalin' : 'Salin'} onClick={copy}>
+                            <IconButton label={copied ? t('reply.copied') : t('reply.copy')} onClick={copy}>
                                 <SwapIcon on={copied} off={<Copy className="size-4" />} onIcon={<Check className="size-4" />} />
                             </IconButton>
                         </motion.span>
                         {onRetry && (
                             <motion.span variants={itemVariants}>
                                 <IconButton
-                                    label="Buat ulang jawaban"
+                                    label={t('reply.regenerate')}
                                     onClick={() => {
                                         setSpins((n) => n + 1)
                                         onRetry()

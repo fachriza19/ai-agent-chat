@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels, theme colours, the attachments and submittable props, and a 44px send button on touch screens.
+ * Changed here: bilingual labels, theme colours, the attachments and submittable props, and a 44px send button on touch screens.
  */
 'use client'
 
@@ -22,6 +22,7 @@ import {
 } from 'motion/react'
 import React, { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 
+import { useLanguage } from '@/lib/i18n-client'
 import { cn } from '@/lib/utils'
 
 export type PromptEffort = {
@@ -126,6 +127,7 @@ function PromptBox({
     className,
     ...props
 }: PromptBoxProps) {
+    const { t } = useLanguage()
     const reduced = !!useReducedMotion()
     const efforts = effortsProp.length ? effortsProp : DEFAULT_EFFORTS
     const top = efforts.length - 1
@@ -579,7 +581,7 @@ function PromptBox({
                         type="button"
                         data-slot="prompt-box-button"
                         disabled={!ready}
-                        aria-label={streaming ? 'Hentikan' : top > 0 ? 'Kirim, tahan untuk berpikir lebih dalam' : 'Kirim'}
+                        aria-label={streaming ? t('reply.stop') : top > 0 ? t('reply.sendDeep') : t('reply.send')}
                         style={{ scale: squeeze }}
                         // keeps focus in the textarea, so a press doesn't blur it and drop the charge
                         onMouseDown={(event) => event.preventDefault()}

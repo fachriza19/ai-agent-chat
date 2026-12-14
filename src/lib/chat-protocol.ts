@@ -50,8 +50,11 @@ export type ChatErrorCode =
   | "rate_limit"
   | "too_large"
   | "unreadable"
+  | "unreadableTruncated"
   | "provider_down"
   | "network"
+  | "network_stalled"
+  | "image"
   | "unknown"
 
 export type ChatError = { code: ChatErrorCode; message: string }

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/inline-citation"
 import type { RenderLink } from "@/components/ui/streaming-response"
 import type { AssistantMessage } from "@/lib/chat-store"
+import { useLanguage } from "@/lib/i18n-client"
 
 /** The system prompt asks for citations as `[n](URL)`, so a link whose text is a number is one. */
 const CITATION_TEXT = /^\s*\[?\d{1,3}\]?\s*$/
@@ -29,11 +30,12 @@ function hostnameOf(url: string): string {
 /** A hover card opens only on hover, so a tap opens it too on touch screens. */
 function Citation({ href, number, title }: { href: string; number: string; title?: string }) {
   const [open, setOpen] = useState(false)
+  const { t } = useLanguage()
   return (
     <InlineCitation>
       <InlineCitationCard open={open} onOpenChange={setOpen}>
         <InlineCitationCardTrigger
-          aria-label={`Sumber ${number}: ${hostnameOf(href)}`}
+          aria-label={t("citation.source", { n: number, host: hostnameOf(href) })}
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         >

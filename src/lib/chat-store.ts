@@ -316,7 +316,7 @@ const NETWORK_ERROR: ChatError = {
 }
 
 const STALLED_ERROR: ChatError = {
-  code: "network",
+  code: "network_stalled",
   message: "Koneksi ke server terputus di tengah jawaban, misalnya karena layar terkunci atau jaringan berganti. Coba lagi.",
 }
 

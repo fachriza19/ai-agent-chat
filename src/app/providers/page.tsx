@@ -3,8 +3,8 @@ import type { Metadata } from "next"
 import { ProvidersPage } from "@/components/providers/providers-page"
 
 export const metadata: Metadata = {
-  title: "Penyedia AI · Asisten AI",
-  description: "Tambahkan penyedia AI yang kompatibel dengan OpenAI di samping model bawaan.",
+  title: "AI Providers · Fala Assistance",
+  description: "Add OpenAI-compatible AI providers next to the built-in models.",
 }
 
 export default function Page() {

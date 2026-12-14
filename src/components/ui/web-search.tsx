@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels, theme colours and the expected prop.
+ * Changed here: bilingual labels, theme colours and the expected prop.
  */
 "use client";
 
@@ -30,6 +30,7 @@ import {
   type Transition,
   type Variants,
 } from "motion/react";
+import { useLanguage } from "@/lib/i18n-client"
 import { cn } from "@/lib/utils";
 
 export type WebSearchStatus = "searching" | "done";
@@ -155,13 +156,14 @@ function WebSearch({
     1,
     Math.max(0, progress ?? (count === 0 ? START : 1 - (1 - STEP) ** count)),
   );
+  const { t } = useLanguage();
   const text =
     label ??
     (searching
       ? query
-        ? `Mencari “${query}”`
-        : "Mencari di web"
-      : `${count} situs dibaca`);
+        ? t("websearch.query", { q: query })
+        : t("websearch.searching")
+      : t("websearch.read", { n: count }));
 
   // the last slot belongs to the more card from the fourth result on, so no card ever has to turn into it
   const overflow = !expanded && count >= COLUMNS;
@@ -425,11 +427,12 @@ function MoreCard({
   onClick: () => void;
   reduced: boolean;
 }) {
+  const { t } = useLanguage();
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={`Tampilkan ${sources.length} sumber lagi`}
+      aria-label={t("websearch.more", { n: sources.length })}
       className={cn(CARD_SHELL, "group justify-between")}
     >
       <FaviconStack sources={sources} reduced={reduced} />

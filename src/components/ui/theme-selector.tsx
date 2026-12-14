@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels and theme colours.
+ * Changed here: bilingual labels and theme colours.
  */
 "use client";
 
@@ -14,6 +14,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import { useLanguage } from "@/lib/i18n-client";
 import { cn } from "@/lib/utils";
 
 export type ThemePalette = {
@@ -186,10 +187,11 @@ export function ThemeSelector({
     select(themes[target].value);
   };
 
+  const { t } = useLanguage();
   return (
     <div
       role="radiogroup"
-      aria-label="Tema"
+      aria-label={t("theme.aria")}
       aria-disabled={disabled || undefined}
       data-slot="theme-selector"
       {...props}

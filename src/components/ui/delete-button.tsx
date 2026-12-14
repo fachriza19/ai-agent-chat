@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Swami Malode
  * MIT + Commons Clause + Attribution. Full text: LICENSES/rare-ui.txt
  * Do not remove this notice or the visible Rare UI credit in the app.
- * Changed here: Indonesian labels, a label prop and theme colours.
+ * Changed here: bilingual labels, a label prop and theme colours.
  */
 "use client";
 
@@ -19,6 +19,7 @@ import {
   useTransform,
   type Transition,
 } from "motion/react";
+import { useLanguage } from "@/lib/i18n-client";
 import { cn } from "@/lib/utils";
 
 const HINGE = "3px 6px";
@@ -128,11 +129,13 @@ export type DeleteButtonProps = Omit<
 
 export function DeleteButton({
   className,
-  label = "Hapus",
+  label,
   onConfirm,
   onCancel,
   ...props
 }: DeleteButtonProps) {
+  const { t } = useLanguage();
+  const shownLabel = label ?? t("common.delete");
   const reduced = useReducedMotion() ?? false;
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
@@ -189,7 +192,7 @@ export function DeleteButton({
       <motion.button
         ref={trigger}
         type="button"
-        aria-label={label}
+        aria-label={shownLabel}
         aria-expanded={open}
         onClick={() => {
           if (open) return resolve("kept");
@@ -254,7 +257,7 @@ export function DeleteButton({
       </motion.button>
 
       <span role="status" aria-live="polite" className="sr-only">
-        {status === "deleted" ? "Terhapus" : status === "kept" ? "Batal dihapus" : ""}
+        {status === "deleted" ? t("delete.deleted") : status === "kept" ? t("delete.kept") : ""}
       </span>
 
       <AnimatePresence>
@@ -278,10 +281,10 @@ export function DeleteButton({
                 RECESS,
               )}
             />
-            <Circle label="Ya, hapus" onClick={() => resolve("deleted")}>
+            <Circle label={t("delete.confirm")} onClick={() => resolve("deleted")}>
               <path d="M4 12.5 9.5 18 20 7" stroke={ACCENT} />
             </Circle>
-            <Circle label="Batal" onClick={() => resolve("kept")}>
+            <Circle label={t("common.cancel")} onClick={() => resolve("kept")}>
               <path d="M6 6 18 18M18 6 6 18" />
             </Circle>
           </motion.div>

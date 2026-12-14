@@ -7,6 +7,7 @@ import { DeleteButton } from "@/components/ui/delete-button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Conversation } from "@/lib/chat-store"
+import { useLanguage } from "@/lib/i18n-client"
 import { cn } from "@/lib/utils"
 
 type ConversationListProps = {
@@ -25,6 +26,7 @@ function matches(title: string, query: string) {
 }
 
 export function ConversationList({ conversations, activeId, saveFailed, onSelect, onDelete }: ConversationListProps) {
+  const { t } = useLanguage()
   const [query, setQuery] = useState("")
   const shown = query.trim() ? conversations.filter((item) => matches(item.title, query)) : conversations
 
@@ -32,43 +34,46 @@ export function ConversationList({ conversations, activeId, saveFailed, onSelect
     <>
       {saveFailed && (
         <p role="alert" className="px-4 pb-3 text-sm text-destructive">
-          Penyimpanan browser penuh, jadi perubahan terbaru tidak tersimpan. Hapus beberapa percakapan.
+          {t("conversations.saveFailed")}
         </p>
       )}
       {conversations.length === 0 ? (
         <p className="px-4 text-sm text-muted-foreground">
-          Percakapan akan tersimpan di browser ini.
+          {t("conversations.empty")}
         </p>
       ) : (
         <>
-          <div role="search" className="relative px-2 pb-2">
-            <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-4.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setQuery("")
-              }}
-              placeholder="Cari percakapan"
-              aria-label="Cari percakapan"
-              // Below 16px, iOS zooms the page when the field gets focus.
-              className="h-9 pr-8 pl-8 max-md:text-base [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query && (
-              <button
-                type="button"
-                aria-label="Hapus pencarian"
-                onClick={() => setQuery("")}
-                className="absolute top-1/2 right-3.5 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <XIcon className="size-4" />
-              </button>
-            )}
+          <div role="search" className="px-2 pb-2">
+            {/* The wrapper matches the input's box, so top-1/2 centers on the field, not its padding. */}
+            <div className="relative">
+              <SearchIcon aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setQuery("")
+                }}
+                placeholder={t("conversations.search")}
+                aria-label={t("conversations.search")}
+                // Below 16px, iOS zooms the page when the field gets focus.
+                className="h-9 pr-8 pl-8 max-md:text-base [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label={t("conversations.clearSearch")}
+                  onClick={() => setQuery("")}
+                  className="absolute top-1/2 right-1.5 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  <XIcon className="size-4" />
+                </button>
+              )}
+            </div>
           </div>
           {shown.length === 0 && (
             <p role="status" className="px-4 text-sm text-muted-foreground">
-              Tidak ada percakapan yang judulnya cocok.
+              {t("conversations.noMatch")}
             </p>
           )}
           {/* Radix wraps the content in a display:table div, which would defeat truncation. */}
@@ -92,7 +97,7 @@ export function ConversationList({ conversations, activeId, saveFailed, onSelect
                   </button>
                   {/* DeleteButton is 48px tall by design; zoom fits it to the row. */}
                   <DeleteButton
-                    label={`Hapus percakapan: ${title}`}
+                    label={t("conversations.deleteOne", { title })}
                     onConfirm={() => onDelete(id)}
                     className="shrink-0 bg-transparent [zoom:0.85] focus-within:opacity-100! data-[state=open]:opacity-100! pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
                   />
