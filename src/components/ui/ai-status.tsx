@@ -86,7 +86,7 @@ const isBuiltIn = (state: string): state is AiStatusState => Object.hasOwn(DEFAU
 const titleCase = (state: string) => state.charAt(0).toUpperCase() + state.slice(1)
 
 const formatElapsed = (seconds: number) =>
-    seconds < 60 ? `${seconds} dtk` : `${Math.floor(seconds / 60)} mnt ${seconds % 60} dtk`
+    seconds < 60 ? `${seconds} sec` : `${Math.floor(seconds / 60)} min ${seconds % 60} sec`
 
 export type AiStatusProps = Omit<React.ComponentProps<'div'>, 'children'> & {
     state?: AiStatusState | (string & {})
