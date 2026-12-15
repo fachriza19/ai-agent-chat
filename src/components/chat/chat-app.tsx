@@ -137,7 +137,7 @@ export function ChatApp() {
           }}
           onDelete={(id) => {
             deleteConversation(id)
-            toast("success", t("conversations.deleted"))
+            toast.success(t("conversations.deleted"))
           }}
         />
       </div>

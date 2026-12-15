@@ -9,11 +9,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toaster"
+import { ExamplesDialog } from "@/components/personalization/examples-dialog"
 import { MAX_ABOUT_CHARS, MAX_INSTRUCTIONS_CHARS, MAX_NICKNAME_CHARS } from "@/lib/chat-protocol"
-import { EMPTY_PERSONALIZATION, type PersonalizationSettings } from "@/lib/personalization"
+import { INSTRUCTION_SLOTS, type PersonalizationSettings } from "@/lib/personalization"
 import { savePersonalization, usePersonalization } from "@/lib/personalization-store"
 import { numberLocale } from "@/lib/i18n"
 import { useLanguage } from "@/lib/i18n-client"
+import { cn } from "@/lib/utils"
 
 function Counter({ value, max, lang }: { value: string; max: number; lang: ReturnType<typeof useLanguage>["lang"] }) {
   // Only shown near the limit, where it helps.
@@ -69,10 +72,35 @@ function PersonalizationForm({
   const { lang, t } = useLanguage()
   const id = useId()
   const [draft, setDraft] = useState(initial)
-  const dirty = (Object.keys(draft) as (keyof PersonalizationSettings)[]).some((key) => draft[key] !== initial[key])
+  // The slots are an array, so reference equality cannot tell them apart.
+  const dirty =
+    draft.enabled !== initial.enabled ||
+    draft.nickname !== initial.nickname ||
+    draft.about !== initial.about ||
+    draft.activeSlot !== initial.activeSlot ||
+    draft.instructionSlots.some((slot, index) => slot !== initial.instructionSlots[index])
 
   function update<K extends keyof PersonalizationSettings>(key: K, value: PersonalizationSettings[K]) {
     setDraft((current) => ({ ...current, [key]: value }))
+    setSaved(false)
+  }
+
+  /** Picking a set with text applies it right away and saves the whole form; an empty set is only for editing. */
+  function selectSet(index: number) {
+    if (index === draft.activeSlot) return
+    update("activeSlot", index)
+    if (draft.instructionSlots[index].trim()) {
+      savePersonalization({ ...draft, activeSlot: index })
+      setSaved(true)
+      toast.success(t("personalization.setInUse", { n: index + 1 }))
+    }
+  }
+
+  function updateSlot(index: number, value: string) {
+    setDraft((current) => ({
+      ...current,
+      instructionSlots: current.instructionSlots.map((slot, at) => (at === index ? value : slot)) as PersonalizationSettings["instructionSlots"],
+    }))
     setSaved(false)
   }
 
@@ -80,14 +108,13 @@ function PersonalizationForm({
     event.preventDefault()
     savePersonalization(draft)
     setSaved(true)
+    toast.success(t("personalization.savedToast"))
   }
 
-  function clear() {
-    setDraft({ ...EMPTY_PERSONALIZATION, enabled: draft.enabled })
+  function cancel() {
+    setDraft({ ...initial })
     setSaved(false)
   }
-
-  const empty = !draft.nickname && !draft.about && !draft.instructions
 
   return (
     <form onSubmit={submit} className="mt-8 grid gap-6 rounded-2xl border bg-card p-4 sm:p-5">
@@ -142,18 +169,47 @@ function PersonalizationForm({
           id={`${id}-instructions`}
           label={t("personalization.instructions")}
           hint={t("personalization.instructionsHint")}
-          value={draft.instructions}
+          value={draft.instructionSlots[draft.activeSlot]}
           max={MAX_INSTRUCTIONS_CHARS}
           lang={lang}
         >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div role="group" aria-label={t("personalization.instructions")} className="flex gap-1">
+                {Array.from({ length: INSTRUCTION_SLOTS }, (_, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    aria-pressed={draft.activeSlot === index}
+                    aria-label={`${t("personalization.instructions")} ${index + 1}`}
+                    onClick={() => selectSet(index)}
+                    className={cn(
+                      "grid size-7 place-items-center rounded-md border text-xs tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      draft.activeSlot === index ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {index + 1}
+                  </button>
+                ))}
+              </div>
+              {/* Shows the set that is actually applied, i.e. saved with text, not the draft. */}
+              {initial.instructionSlots[initial.activeSlot] && (
+                <span className="flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium tabular-nums text-primary">
+                  <CheckIcon className="size-3" aria-hidden />
+                  {t("personalization.inUse")} {initial.activeSlot + 1}
+                </span>
+              )}
+            </div>
+            <ExamplesDialog />
+          </div>
           <Textarea
             id={`${id}-instructions`}
-            value={draft.instructions}
+            value={draft.instructionSlots[draft.activeSlot]}
             maxLength={MAX_INSTRUCTIONS_CHARS}
             className="max-h-60"
             placeholder={t("personalization.instructionsPlaceholder")}
             aria-describedby={`${id}-instructions-hint`}
-            onChange={(event) => update("instructions", event.target.value)}
+            onChange={(event) => updateSlot(draft.activeSlot, event.target.value)}
           />
         </Field>
       </fieldset>
@@ -165,8 +221,8 @@ function PersonalizationForm({
             {t("personalization.saved")}
           </span>
         )}
-        <Button type="button" variant="ghost" onClick={clear} disabled={empty}>
-          {t("personalization.clear")}
+        <Button type="button" variant="ghost" onClick={cancel} disabled={!dirty}>
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={!dirty}>
           {t("common.save")}

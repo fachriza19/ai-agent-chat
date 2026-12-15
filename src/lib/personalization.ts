@@ -1,12 +1,25 @@
 import { MAX_ABOUT_CHARS, MAX_INSTRUCTIONS_CHARS, MAX_NICKNAME_CHARS, type Personalization } from "./chat-protocol.ts"
 
 /** What the settings page keeps. `enabled` off keeps the text but sends nothing. */
-export type PersonalizationSettings = Required<Personalization> & { enabled: boolean }
+export type PersonalizationSettings = {
+  enabled: boolean
+  nickname: string
+  about: string
+  /** Up to three switchable custom-instruction sets. */
+  instructionSlots: [string, string, string]
+  /** Which set the assistant uses. */
+  activeSlot: number
+}
 
-export const EMPTY_PERSONALIZATION: PersonalizationSettings = { enabled: true, nickname: "", about: "", instructions: "" }
+export const INSTRUCTION_SLOTS = 3
 
-const LIMITS = { nickname: MAX_NICKNAME_CHARS, about: MAX_ABOUT_CHARS, instructions: MAX_INSTRUCTIONS_CHARS } as const
-const FIELDS = Object.keys(LIMITS) as (keyof typeof LIMITS)[]
+export const EMPTY_PERSONALIZATION: PersonalizationSettings = {
+  enabled: true,
+  nickname: "",
+  about: "",
+  instructionSlots: ["", "", ""],
+  activeSlot: 0,
+}
 
 /** Reads what localStorage holds. Anything unreadable becomes the empty settings. */
 export function parsePersonalization(raw: string | null): PersonalizationSettings {
@@ -18,13 +31,21 @@ export function parsePersonalization(raw: string | null): PersonalizationSetting
   }
   if (!value || typeof value !== "object") return EMPTY_PERSONALIZATION
   const saved = value as Record<string, unknown>
-  const text = (key: keyof typeof LIMITS) =>
-    typeof saved[key] === "string" ? (saved[key] as string).slice(0, LIMITS[key]) : ""
+  const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "")
+  // Saves before the sets kept one instructions string; it becomes set 1.
+  const slots = saved.instructionSlots !== undefined ? saved.instructionSlots : [saved.instructions]
+  const list = Array.isArray(slots) ? slots : []
+  const instructionSlots = [0, 1, 2].map((index) => text(list[index], MAX_INSTRUCTIONS_CHARS)) as PersonalizationSettings["instructionSlots"]
+  const activeSlot =
+    typeof saved.activeSlot === "number" && Number.isInteger(saved.activeSlot) && saved.activeSlot >= 0 && saved.activeSlot < INSTRUCTION_SLOTS
+      ? saved.activeSlot
+      : 0
   return {
     enabled: saved.enabled !== false,
-    nickname: text("nickname"),
-    about: text("about"),
-    instructions: text("instructions"),
+    nickname: text(saved.nickname, MAX_NICKNAME_CHARS),
+    about: text(saved.about, MAX_ABOUT_CHARS),
+    instructionSlots,
+    activeSlot,
   }
 }
 
@@ -32,9 +53,11 @@ export function parsePersonalization(raw: string | null): PersonalizationSetting
 export function requestPersonalization(settings: PersonalizationSettings): Personalization | undefined {
   if (!settings.enabled) return undefined
   const result: Personalization = {}
-  for (const key of FIELDS) {
-    const value = settings[key].trim()
-    if (value) result[key] = value
-  }
+  const nickname = settings.nickname.trim()
+  const about = settings.about.trim()
+  const instructions = (settings.instructionSlots[settings.activeSlot] ?? "").trim()
+  if (nickname) result.nickname = nickname
+  if (about) result.about = about
+  if (instructions) result.instructions = instructions
   return Object.keys(result).length > 0 ? result : undefined
 }

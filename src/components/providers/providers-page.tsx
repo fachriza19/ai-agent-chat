@@ -87,7 +87,7 @@ export function ProvidersPage() {
     const exists = providers.some((item) => item.id === provider.id)
     saveProviders(exists ? providers.map((item) => (item.id === provider.id ? provider : item)) : [...providers, provider])
     setEditing(null)
-    toast("success", t("providers.savedToast"))
+    toast.success(t("providers.savedToast"))
   }
 
   return (
@@ -115,7 +115,7 @@ export function ProvidersPage() {
                 onEdit={() => setEditing(provider.id)}
                 onDelete={() => {
                   saveProviders(providers.filter((item) => item.id !== provider.id))
-                  toast("success", t("providers.deletedToast"))
+                  toast.success(t("providers.deletedToast"))
                 }}
               />
             )

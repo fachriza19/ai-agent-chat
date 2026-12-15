@@ -47,7 +47,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-[#1e1f23]" />
         <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-        <Toaster />
+        {/* Top center, under the home-screen status bar strip, like the previous toaster. */}
+        <Toaster position="top-center" />
       </body>
     </html>
   )
