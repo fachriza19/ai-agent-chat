@@ -1,12 +1,12 @@
 "use client"
 
-import { ChevronDownIcon, MenuIcon, PlusIcon, ServerCogIcon, Settings2Icon, SmartphoneIcon, UserRoundPenIcon } from "lucide-react"
+import { ChevronDownIcon, PlusIcon, ServerCogIcon, Settings2Icon, SmartphoneIcon, UserRoundPenIcon } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import Link from "next/link"
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react"
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { Sidebar, SidebarContent, SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { toast } from "@/components/ui/toaster"
 import { conversationUsage, deleteConversation, retryReply, sendMessage, stopReply, useChatStore } from "@/lib/chat-store"
 import { useLanguage } from "@/lib/i18n-client"
@@ -79,7 +79,30 @@ function EmptyState({ onSend, children }: { onSend: (content: string) => void; c
   )
 }
 
+// The provider lives here so ChatShell can toggle the mobile sidebar from anywhere.
 export function ChatApp() {
+  // Desktop sidebar width in px; a fresh visitor gets the 16rem default.
+  const [width, setWidth] = useState(256)
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("sidebar-width"))
+    if (saved >= 220 && saved <= 480) setWidth(saved)
+  }, [])
+  const resizeWidth = useCallback((value: number) => {
+    setWidth(value)
+    localStorage.setItem("sidebar-width", String(value))
+  }, [])
+
+  return (
+    <SidebarProvider
+      className="h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]"
+      style={{ "--sidebar-width": `${width}px` } as CSSProperties}
+    >
+      <ChatShell onResize={resizeWidth} />
+    </SidebarProvider>
+  )
+}
+
+function ChatShell({ onResize }: { onResize: (width: number) => void }) {
   const { conversations, phases, saveFailed } = useChatStore()
   const { models, selected: model, target, select: selectModel } = useModels()
   const { lang, t } = useLanguage()
@@ -89,7 +112,7 @@ export function ChatApp() {
   const { settings: personalizationSettings } = usePersonalization()
   const personalization = useMemo(() => requestPersonalization(personalizationSettings), [personalizationSettings])
   const receipt = useReceiptScan()
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const { setOpenMobile } = useSidebar()
   const install = useInstall()
   const [installStepsOpen, setInstallStepsOpen] = useState(false)
   // Settings default open, so what exists stays visible; it just gains one header row.
@@ -113,14 +136,14 @@ export function ChatApp() {
   const receiptModel = target.provider ? undefined : model?.id
 
   function showInstall() {
-    setSheetOpen(false)
+    setOpenMobile(false)
     if (install.method === "steps") setInstallStepsOpen(true)
     else void install.prompt()
   }
 
   function startNewChat() {
     setActiveId(null)
-    setSheetOpen(false)
+    setOpenMobile(false)
     inputRef.current?.focus()
   }
 
@@ -133,7 +156,7 @@ export function ChatApp() {
           saveFailed={saveFailed}
           onSelect={(id) => {
             setActiveId(id)
-            setSheetOpen(false)
+            setOpenMobile(false)
           }}
           onDelete={(id) => {
             deleteConversation(id)
@@ -196,6 +219,15 @@ export function ChatApp() {
           ) : null}
         </AnimatePresence>
       </div>
+      {/* The Rare UI licence requires this credit to stay visible. */}
+      <a
+        href="https://rareui.com"
+        target="_blank"
+        rel="noopener"
+        className="block px-4 py-3 text-[11px] text-muted-foreground underline underline-offset-3 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        Orb by Rare UI
+      </a>
     </>
   )
 
@@ -220,7 +252,6 @@ export function ChatApp() {
           onScanReceipt={(file) => void receipt.start(file, receiptModel)}
         />
       </div>
-      {/* The Rare UI licence requires this credit to stay visible. */}
       <footer className="flex flex-wrap justify-center gap-x-4 px-4 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[11px] text-muted-foreground sm:pt-2 sm:pb-3 sm:text-xs">
         {usage && (
           <>
@@ -229,53 +260,36 @@ export function ChatApp() {
           </>
         )}
         <span>{t("chat.footer.disclaimer")}</span>
-        <a
-          href="https://rareui.com"
-          target="_blank"
-          rel="noopener"
-          // The padding gives a fingertip room without moving the line.
-          className="-my-2 py-2 underline underline-offset-3 hover:text-foreground"
-        >
-          Orb by Rare UI
-        </a>
       </footer>
     </>
   )
 
   // The insets are zero in a browser tab and make room for the notch and the home indicator on the home screen.
   return (
-    <div className="flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-      <aside aria-label={t("chat.sidebar.conversations")} className="hidden w-72 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-        <div className="p-4">
-          <Button size="lg" variant="outline" className="w-full bg-card" onClick={startNewChat}>
-            <PlusIcon />
-            {t("chat.sidebar.new")}
-          </Button>
+    <>
+      <Sidebar side="left" onResize={onResize}>
+        <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+          <div className="p-4">
+            <Button size="lg" variant="outline" className="w-full bg-card" onClick={startNewChat}>
+              <PlusIcon />
+              {t("chat.sidebar.new")}
+            </Button>
+          </div>
+          {sidebar}
         </div>
-        {sidebar}
-      </aside>
+      </Sidebar>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-2 border-b px-2 py-2 md:hidden">
-          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon-lg" aria-label={t("chat.sidebar.openList")}>
-                <MenuIcon />
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side="left"
-              className="gap-0 bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
-            >
-              <SheetHeader>
-                <SheetTitle>{t("chat.sidebar.conversations")}</SheetTitle>
-                <SheetDescription className="sr-only">{t("chat.sidebar.pickOrDelete")}</SheetDescription>
-              </SheetHeader>
-              {sidebar}
-            </SheetContent>
-          </Sheet>
-          <p className="min-w-0 truncate text-sm font-medium">{conversation?.title ?? t("app.name")}</p>
-          <Button variant="ghost" size="icon-lg" aria-label={t("chat.sidebar.new")} onClick={startNewChat}>
+      <SidebarInset>
+        <header className="flex items-center gap-1 border-b px-2 py-2">
+          <SidebarTrigger aria-label={t("chat.sidebar.toggle")} className="shrink-0" />
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{conversation?.title ?? t("app.name")}</p>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="shrink-0 md:hidden"
+            aria-label={t("chat.sidebar.new")}
+            onClick={startNewChat}
+          >
             <PlusIcon />
           </Button>
         </header>
@@ -291,7 +305,7 @@ export function ChatApp() {
         </main>
 
         <InstallSteps install={install} open={installStepsOpen} onOpenChange={setInstallStepsOpen} />
-      </div>
-    </div>
+      </SidebarInset>
+    </>
   )
 }
