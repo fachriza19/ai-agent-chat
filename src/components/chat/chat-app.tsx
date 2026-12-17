@@ -104,11 +104,11 @@ export function ChatApp() {
 
 function ChatShell({ onResize }: { onResize: (width: number) => void }) {
   const { conversations, phases, saveFailed } = useChatStore()
-  const { models, selected: model, target, select: selectModel } = useModels()
+  const { models, selected: model, target, preferredModel, select: selectModel } = useModels()
   const { lang, t } = useLanguage()
   useSystemThemeSync()
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [thinking, setThinking] = useThinking(model?.id)
+  const [thinking, setThinking] = useThinking(model?.id ?? preferredModel)
   const { settings: personalizationSettings } = usePersonalization()
   const personalization = useMemo(() => requestPersonalization(personalizationSettings), [personalizationSettings])
   const receipt = useReceiptScan()
@@ -128,10 +128,10 @@ function ChatShell({ onResize }: { onResize: (width: number) => void }) {
   // Until the models have loaded, the server decides and reports what is not possible.
   const vision = model?.supportsVision ?? true
   const send = (content: string, images: PreparedImage[] = []) =>
-    setActiveId(sendMessage(activeId, content, images, { thinking, ...target, vision, personalization }))
+    setActiveId(sendMessage(activeId, content, images, { thinking, ...target, preferredModel, vision, personalization }))
   const retry = useCallback(() => {
-    if (activeId) retryReply(activeId, { thinking, ...target, vision, personalization })
-  }, [activeId, thinking, target, vision, personalization])
+    if (activeId) retryReply(activeId, { thinking, ...target, preferredModel, vision, personalization })
+  }, [activeId, thinking, target, preferredModel, vision, personalization])
   // Receipts are read by Aria Router only. With a model of the user's own, its default does it.
   const receiptModel = target.provider ? undefined : model?.id
 

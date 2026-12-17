@@ -1,4 +1,4 @@
-import { HEARTBEAT_MS, MAX_IMAGES, MAX_MESSAGE_CHARS, MAX_MESSAGES, type ChatEvent } from "@/lib/chat-protocol"
+import { DEFAULT_THINKING, HEARTBEAT_MS, MAX_IMAGES, MAX_MESSAGE_CHARS, MAX_MESSAGES, type ChatEvent } from "@/lib/chat-protocol"
 import { runAgent } from "@/lib/server/agent"
 import { chatRequestSchema, imagesIn } from "@/lib/server/chat-request"
 import { findModel, resolveThinking } from "@/lib/server/models"
@@ -17,9 +17,9 @@ export async function POST(request: Request) {
   if (body instanceof Response) return body
 
   // A provider that the user added has no list here: its model is whatever the user typed.
-  const { provider } = body
+  const { provider, preferredModel } = body
   // Without any model, runAgent reports which settings are missing.
-  const model = provider ? undefined : await findModel(body.model)
+  const model = provider ? undefined : await findModel(body.model, preferredModel)
   if (!provider && !model && body.model) {
     return errorResponse(400, {
       code: "model_unavailable",
@@ -37,10 +37,11 @@ export async function POST(request: Request) {
 
   const cancelled = new AbortController()
   const signal = AbortSignal.any([request.signal, cancelled.signal])
+  const thinking = !body.model && preferredModel && model?.id !== preferredModel ? DEFAULT_THINKING : body.thinking
   const events = runAgent({
     messages: body.messages,
     model: provider ? body.model! : (model?.id ?? ""),
-    thinking: provider ? (provider.thinking ? body.thinking : undefined) : resolveThinking(model, body.thinking),
+    thinking: provider ? (provider.thinking ? body.thinking : undefined) : resolveThinking(model, thinking),
     provider,
     personalization: body.personalization,
     signal,

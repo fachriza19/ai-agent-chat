@@ -330,6 +330,8 @@ const STALLED = new Error("stalled")
 export type ReplyOptions = {
   thinking: ThinkingLevel
   model?: string
+  /** Saved router model before the browser has a catalog. It may no longer be offered. */
+  preferredModel?: string
   provider?: ProviderTarget
   vision: boolean
   /** Read when the reply starts, so a change in settings applies to the next message. */
@@ -423,7 +425,12 @@ async function requestTitle(id: string, { model, provider }: Omit<ReplyOptions, 
     const response = await fetch("/api/title", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: message.slice(0, 2_000), reply: messageText(reply).slice(0, 2_000), model, provider }),
+      body: JSON.stringify({
+        message: message.slice(0, 2_000),
+        reply: messageText(reply).slice(0, 2_000),
+        model: reply.model ?? model,
+        provider,
+      }),
     })
     if (!response.ok) return
     const { title } = (await response.json()) as { title: string | null }

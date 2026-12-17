@@ -75,6 +75,7 @@ export const chatRequestSchema = z.object({
     }),
   thinking: z.enum(THINKING_LEVELS).default(DEFAULT_THINKING),
   model: z.string().max(200).optional(),
+  preferredModel: z.string().max(200).optional(),
   provider: providerTargetSchema.optional(),
   personalization: personalizationSchema.optional(),
 }).refine(({ model, provider }) => !provider || Boolean(model))

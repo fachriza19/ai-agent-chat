@@ -111,10 +111,11 @@ export async function getModels(): Promise<{ models: ModelOption[]; defaultModel
   return { models, defaultModel: fallback?.id ?? null }
 }
 
-/** Undefined when the model is not allowed. Without an id it is the default model. */
-export async function findModel(id?: string): Promise<ModelOption | undefined> {
+/** An explicit id must be allowed. A saved preference can fall back to the default. */
+export async function findModel(id?: string, preferredId?: string): Promise<ModelOption | undefined> {
   const { models, defaultModel } = await getModels()
-  return models.find((model) => model.id === (id ?? defaultModel))
+  const find = (candidate: string | null | undefined) => models.find((model) => model.id === candidate)
+  return id !== undefined ? find(id) : (find(preferredId) ?? find(defaultModel))
 }
 
 /**
