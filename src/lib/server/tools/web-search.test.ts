@@ -134,6 +134,17 @@ test("configuredSearchProviders: follows the keys that are set", () => {
   )
 })
 
+test("webSearch: defaults to 5 for Exa and 10 for Tavily even on fallback", async () => {
+  const research = recorder({ results: [] })
+  const fallback = recorder({ results: Array.from({ length: 12 }, (_, i) => result(i)) })
+  const found = await webSearch({ query: "x", mode: "research" }, signal, [
+    exa("k", research.fetcher), tavily("k", fallback.fetcher),
+  ])
+  assert.equal(research.sent().numResults, 5)
+  assert.equal(fallback.sent().max_results, 10)
+  assert.equal(found.results.length, 10)
+})
+
 test("webSearch: uses the first provider that answers", async () => {
   const seen: string[] = []
   const found = await webSearch({ query: "x", mode: "general", maxResults: 5 }, signal, [
