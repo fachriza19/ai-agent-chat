@@ -11,7 +11,7 @@ export type SearchQuery = {
   query: string
   mode: SearchMode
   recency?: Recency
-  maxResults: number
+  maxResults?: number
   /** Hostnames to search within, like the site: operator. */
   domains?: string[]
 }
@@ -19,7 +19,7 @@ export type SearchResult = { title: string; url: string; content: string; publis
 
 export type SearchProvider = {
   name: string
-  search: (query: SearchQuery, signal: AbortSignal) => Promise<SearchResult[]>
+  search: (query: SearchQuery & { maxResults: number }, signal: AbortSignal) => Promise<SearchResult[]>
 }
 
 export type SearchOutcome = { provider: string; query: string; results: SearchResult[] }
@@ -27,7 +27,7 @@ export type SearchOutcome = { provider: string; query: string; results: SearchRe
 type Fetch = typeof fetch
 
 const TIMEOUT_MS = 12_000
-/** Per result, so five results stay near 6,000 characters of context. */
+/** Per result, so ten results stay near 12,000 characters of context. */
 const MAX_CONTENT_CHARS = 1_200
 const NEWS_MAX_AGE_HOURS = 24
 
@@ -172,8 +172,9 @@ export async function webSearch(
   let empty: SearchOutcome | undefined
   for (const provider of providerOrder(providers, query.mode)) {
     try {
-      const results = await provider.search(query, signal)
-      const outcome = { provider: provider.name, query: query.query, results: results.slice(0, query.maxResults).map(trim) }
+      const maxResults = query.maxResults ?? (provider.name === "Tavily" ? 10 : 5)
+      const results = await provider.search({ ...query, maxResults }, signal)
+      const outcome = { provider: provider.name, query: query.query, results: results.slice(0, maxResults).map(trim) }
       if (outcome.results.length > 0) return outcome
       empty ??= outcome
     } catch (error) {
