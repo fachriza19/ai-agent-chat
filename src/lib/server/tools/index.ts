@@ -184,7 +184,7 @@ if (configuredSearchProviders().length > 0) {
           .enum(["day", "week", "month", "year"])
           .optional()
           .describe("Only results published within this period. Leave out when age does not matter"),
-        max_results: z.number().int().min(1).max(10).optional(),
+        max_results: z.number().int().min(1).max(10).optional().describe("Omit for 10 results; set only to request fewer"),
         domains: z
           .array(
             z

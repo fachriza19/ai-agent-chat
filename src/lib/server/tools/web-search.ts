@@ -168,11 +168,11 @@ export async function webSearch(
     throw new Error("Pencarian web belum diatur di server: isi TAVILY_API_KEY atau EXA_API_KEY")
   }
 
+  const maxResults = query.maxResults ?? 10
   const failures: string[] = []
   let empty: SearchOutcome | undefined
   for (const provider of providerOrder(providers, query.mode)) {
     try {
-      const maxResults = query.maxResults ?? (provider.name === "Tavily" ? 10 : 5)
       const results = await provider.search({ ...query, maxResults }, signal)
       const outcome = { provider: provider.name, query: query.query, results: results.slice(0, maxResults).map(trim) }
       if (outcome.results.length > 0) return outcome
