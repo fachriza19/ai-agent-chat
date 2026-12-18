@@ -619,11 +619,14 @@ function PromptBox({
                         onKeyDown={() => {
                             pointered.current = false
                         }}
-                        onClick={() => {
+                        onClick={(event) => {
                             const fromPointer = pointered.current
                             pointered.current = false
-                            // keyboard, screen readers and synthetic clicks arrive without a pointer press
+                            // The first send remounts the composer on pointerup. Its trailing
+                            // click can hit the new Stop button, which never saw pointerdown.
+                            // Keyboard and assistive activation have a click count of zero.
                             if (!fromPointer) {
+                                if (event.detail > 0) return
                                 if (streaming) {
                                     onStop?.()
                                 } else {
